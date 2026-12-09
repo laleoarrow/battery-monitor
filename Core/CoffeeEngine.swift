@@ -60,7 +60,7 @@ final class CoffeeEngine {
 
     deinit { release() }
 
-    func update(_ event: Event, availability: CoffeeAvailability, matchedIDs: [String], now: Date) {
+    func update(_ event: Event, availability: CoffeeAvailability, matchedIDs: [String], now: Date, alwaysOnPower: Bool = false) {
         var manual = state.manual
         var deadline = state.deadline
         var heartbeat = false
@@ -80,7 +80,7 @@ final class CoffeeEngine {
             manual = nil
             deadline = nil
         }
-        let requested = availability == .ready && (manual != nil || !matchedIDs.isEmpty)
+        let requested = availability == .ready && (manual != nil || alwaysOnPower || !matchedIDs.isEmpty)
         let active = requested && hold(heartbeat: heartbeat)
         if !active { release() }
         state = CoffeeState(

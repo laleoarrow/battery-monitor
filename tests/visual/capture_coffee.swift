@@ -57,7 +57,7 @@ private final class MemoryDefaults: UserDefaults {
         Settings.configureForTest(defaults: defaults)
         Settings.liquidGlassEnabled = true
         Settings.liquidGlassStyle = .regular
-        Settings.coffeeAutomaticEnabled = true
+        Settings.coffeeAutomaticMode = .apps
         Settings.coffeeBundleIDs = ids
         for dark in [false, true] {
             try require(CoffeeApp(id: ids[0], dark: dark).image != nil, "Missing Codex artwork, dark=\(dark)")

@@ -58,12 +58,14 @@ where it is going, and how the picture has changed over the last two minutes.
 
 Click the cup to keep the display and Mac awake for 30 minutes. Click again
 to stop the timer, or use the time bar to restart it for 30 minutes, one hour,
-two hours, or until stopped. Click the app icon to enable automatic wakefulness
-and add or remove apps. Codex is preselected. Minimized apps still count.
+two hours, or until stopped. Click the app icon to keep your Mac awake while
+selected apps run or whenever it is plugged in. Click the selected option
+again to turn it off. You can add or remove apps. Codex is preselected, and
+minimized apps still count.
 
 Both modes require external power and an unlocked desktop. Locking the screen
 or losing external power ends the manual session. Automatic mode resumes when
-eligible apps are still running. Closing the popover or hiding the row leaves
+its conditions are met again. Closing the popover or hiding the row leaves
 both modes in effect. Quitting Wattson releases its power assertions.
 
 ## Releases

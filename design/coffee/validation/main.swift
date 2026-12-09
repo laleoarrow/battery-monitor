@@ -63,13 +63,13 @@ MainActor.assumeIsolated {
     controller.start()
     require(controller.state.availability == .ready, "Requires external power and an unlocked desktop")
     checkpoint("baseline", false)
-    controller.configure(enabled: true, bundleIDs: [codex])
+    controller.configure(mode: .apps, bundleIDs: [codex])
     require(controller.state.matchedIDs == [codex] && controller.state.isActive, "Codex not matched")
     checkpoint("codex", true)
     row.setPresentationActive(true)
     row.setAnimationsEnabled(true)
     require(row.displayedIDForTest == codex, "Expected the Codex coin")
-    controller.configure(enabled: true, bundleIDs: ids)
+    controller.configure(mode: .apps, bundleIDs: ids)
     require(Set(controller.state.matchedIDs) == Set(ids), "Expected three matches")
     let cup = row.subviews.compactMap { $0 as? NSButton }.first!
     cup.performClick(nil)
@@ -98,14 +98,14 @@ MainActor.assumeIsolated {
     require(row.descriptionForTest == "Automatic", "Automatic state invented a deadline")
     checkpoint("automatic", true)
     row.durationMenu().performActionForItem(at: 3)
-    controller.configure(enabled: false, bundleIDs: ids)
+    controller.configure(mode: .off, bundleIDs: ids)
     require(controller.state.manual == .indefinite && controller.state.isActive, "Auto to manual failed")
     require(row.descriptionForTest == "Until Stopped", "Indefinite state is wrong")
     checkpoint("manual", true)
     row.setPresentationActive(false)
     controller.stopManual()
     checkpoint("disabled", false)
-    controller.configure(enabled: true, bundleIDs: [fixture])
+    controller.configure(mode: .apps, bundleIDs: [fixture])
     checkpoint("unmatched", false)
     waitForMatch(true, in: controller)
     checkpoint("launched", true)
@@ -122,7 +122,7 @@ MainActor.assumeIsolated {
     checkpoint("lastQuit", false)
 
     // This workspace NotificationCenter is local to this process. Never broadcast a lock.
-    controller.configure(enabled: true, bundleIDs: [codex])
+    controller.configure(mode: .apps, bundleIDs: [codex])
     controller.startManual(.hour)
     checkpoint("beforeSessionResign", true)
     let workspace = NSWorkspace.shared.notificationCenter
@@ -141,8 +141,15 @@ MainActor.assumeIsolated {
     controller.recheck()
     require(controller.state.isActive && controller.state.manual == nil, "Missed resume blocked the live session")
     checkpoint("rechecked-session", true)
-    controller.configure(enabled: false, bundleIDs: [])
+    controller.configure(mode: .off, bundleIDs: [])
     checkpoint("disabledAfterResume", false)
+    controller.configure(mode: .externalPower, bundleIDs: [])
+    require(controller.state.matchedIDs.isEmpty && controller.state.manual == nil, "Unexpected source")
+    checkpoint("externalPowerOnly", true)
+    controller.configure(mode: .apps, bundleIDs: [codex])
+    checkpoint("externalPowerToCodex", true)
+    controller.configure(mode: .off, bundleIDs: [])
+    checkpoint("automaticOff", false)
 
     // Inject only blocking conditions and clock advancement. Acquisition still requires
     // a fresh, real AC/session check and uses the production IOKit implementation.
@@ -152,7 +159,7 @@ MainActor.assumeIsolated {
     io.declareActivity = { id in rejectActivity ? kIOReturnError : declare(&id) }
     let engine = CoffeeEngine(io: io)
     for condition in [CoffeeAvailability.battery, .unknown, .locked] {
-        controller.configure(enabled: false, bundleIDs: [])
+        controller.configure(mode: .off, bundleIDs: [])
         require(controller.state.availability == .ready, "Lost AC or unlocked session")
         engine.update(.start(.hour), availability: controller.state.availability, matchedIDs: [codex], now: Date())
         checkpoint("before-\(condition)", true)
@@ -160,7 +167,7 @@ MainActor.assumeIsolated {
         require(engine.state.manual == nil && !engine.state.isActive, "Invalid state retained manual request")
         checkpoint("injected-\(condition)", false)
     }
-    controller.configure(enabled: false, bundleIDs: [])
+    controller.configure(mode: .off, bundleIDs: [])
     require(controller.state.availability == .ready, "Lost AC or unlocked session")
     let now = Date()
     engine.update(.start(.minutes30), availability: controller.state.availability, matchedIDs: [codex], now: now)
@@ -173,7 +180,7 @@ MainActor.assumeIsolated {
     engine.update(.heartbeat, availability: controller.state.availability, matchedIDs: [codex], now: Date())
     require(engine.state.failed && !engine.state.isActive, "Activity error reported active")
     checkpoint("injected-error", false)
-    controller.configure(enabled: false, bundleIDs: [])
+    controller.configure(mode: .off, bundleIDs: [])
     rejectActivity = false
     engine.update(.heartbeat, availability: controller.state.availability, matchedIDs: [codex], now: Date())
     require(!engine.state.failed && engine.state.isActive, "Retry failed")

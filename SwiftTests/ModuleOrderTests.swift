@@ -45,10 +45,19 @@ final class ModuleOrderSettingsTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: Settings.Module.coffee.defaultsKey))
     }
 
+    func testCoffeeLegacyOptInCanBeOverridden() {
+        defaults.set(true, forKey: "coffee.automaticEnabled")
+        XCTAssertEqual(Settings.coffeeAutomaticMode, .apps)
+        Settings.coffeeAutomaticMode = .externalPower
+        XCTAssertEqual(Settings.coffeeAutomaticMode, .externalPower)
+        Settings.coffeeAutomaticMode = .off
+        XCTAssertEqual(Settings.coffeeAutomaticMode, .off)
+    }
+
     func testAutomaticCoffeeIsOptInAndEmptyListSurvivesReopening() {
-        XCTAssertFalse(Settings.coffeeAutomaticEnabled)
+        XCTAssertEqual(Settings.coffeeAutomaticMode, .off)
         XCTAssertEqual(Settings.coffeeBundleIDs, ["com.openai.codex"])
-        XCTAssertNil(defaults.object(forKey: "coffee.automaticEnabled"))
+        XCTAssertNil(defaults.object(forKey: "coffee.automaticMode"))
         XCTAssertNil(defaults.object(forKey: "coffee.bundleIDs"))
         var changes: [Settings.Change] = []
         let observer = NotificationCenter.default.addObserver(
@@ -58,8 +67,8 @@ final class ModuleOrderSettingsTests: XCTestCase {
         }
         defer { NotificationCenter.default.removeObserver(observer) }
 
-        Settings.coffeeAutomaticEnabled = true
-        Settings.coffeeAutomaticEnabled = true
+        Settings.coffeeAutomaticMode = .apps
+        Settings.coffeeAutomaticMode = .apps
         Settings.coffeeBundleIDs = [" com.openai.codex ", "", "COM.OPENAI.CODEX", "com.apple.Safari"]
         XCTAssertEqual(Settings.coffeeBundleIDs, ["com.openai.codex", "com.apple.Safari"])
         Settings.coffeeBundleIDs = ["com.openai.codex", "com.apple.Safari"]
@@ -67,7 +76,7 @@ final class ModuleOrderSettingsTests: XCTestCase {
         XCTAssertEqual(changes, [.coffeeConfiguration, .coffeeConfiguration, .coffeeConfiguration])
         Settings.setModule(.coffee, visible: false)
         Settings.configureForTest(defaults: UserDefaults(suiteName: suite)!)
-        XCTAssertTrue(Settings.coffeeAutomaticEnabled)
+        XCTAssertEqual(Settings.coffeeAutomaticMode, .apps)
         XCTAssertEqual(Settings.coffeeBundleIDs, [])
         XCTAssertFalse(Settings.isModuleVisible(.coffee))
     }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Wattson 5.0.13 · Keep Awake 与 Codex 设计图集</title>
+  <style>
+    :root { color-scheme: light dark; --ink: #1f242b; --muted: #585f6a; --link: #0064cf; --line: #d9dce2; }
+    @media (prefers-color-scheme: dark) {
+      :root { --ink: #f2f2f7; --muted: #b3b8c0; --link: #83bcff; --line: #383b41; }
+    }
+    body { max-width: 68rem; margin: auto; padding: clamp(1rem, 5vw, 4rem); color: var(--ink); font: 16px/1.65 system-ui, sans-serif; }
+    a { color: var(--link); text-underline-offset: .22em; }
+    h1 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.2; letter-spacing: -.035em; margin: .4em 0; }
+    p, figcaption, footer { color: var(--muted); }
+    figure { margin: 0; }
+    img { display: block; width: 100%; height: auto; border-radius: 1rem; }
+    figcaption { margin-top: .6rem; font-size: .9rem; }
+    .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+    section, footer { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+    footer { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>Wattson 5.0.13 · 设计图集</p>
+    <h1>用 Codex 时，让 Mac 保持唤醒</h1>
+    <p>点右侧硬币开启自动保活。列表已预置 Codex，还可以添加其他 App。只要接着电源、桌面已解锁，Codex 即使最小化也能让 Mac 保持唤醒。</p>
+  </header>
+  <div class="pair">
+    <figure><img src="previews/keep-awake-light.png" width="1080" height="384" alt="浅色 Keep Awake 控件，咖啡杯向时间槽注入液体，下方为 Codex 自动保活状态"><figcaption>浅色 · 点击咖啡杯开始 30 分钟倒计时，再点一次即可停止。</figcaption></figure>
+    <figure><img src="previews/keep-awake-dark.png" width="1080" height="384" alt="深色 Keep Awake 控件，上方显示手动倒计时，下方以绿色 Automatic 标示自动保活"><figcaption>深色 · 倒计时结束后，若 Codex 仍在运行，保活会继续，时间槽显示 Automatic。</figcaption></figure>
+  </div>
+  <p>点击时间槽可改选 1 小时、2 小时或持续至手动停止。拔电或锁屏会结束手动计时。恢复供电并解锁后，Wattson 会重新检查已选 App。</p>
+  <p><a href="previews/Keep-Awake.svg" download>下载 Keep Awake 矢量设计稿</a> · 图中为设计示意，实际图标来自本机 App。</p>
+  <section>
+    <h2>设置图标</h2>
+    <figure><img src="previews/vector-preview.png" width="1960" height="660" alt="七枚模块图标的深浅色离屏预览，最右侧为 Keep Awake 咖啡杯"><figcaption>新增的咖啡杯沿用其他模块的圆润轮廓和蓝色渐变。<a href="Wattson-v5.0.13-Modules-SVG.zip" download>下载 7 枚模块图标 SVG</a></figcaption></figure>
+    <div class="pair">
+      <figure><img src="previews/sidebar-vector-preview.png" width="900" height="780" loading="lazy" alt="侧栏图标的深色、浅色与选中状态"><figcaption><a href="Wattson-v5.0.13-Sidebar-SVG.zip" download>下载 3 枚侧栏图标 SVG</a></figcaption></figure>
+      <figure><img src="previews/general-vector-preview.png" width="1400" height="660" loading="lazy" alt="通用设置的五枚操作图标"><figcaption><a href="Wattson-v5.0.13-General-SVG.zip" download>下载 5 枚通用设置图标 SVG</a></figcaption></figure>
+    </div>
+  </section>
+  <section>
+    <h2>供电状态</h2>
+    <div class="pair">
+      <figure><img src="previews/power-vector-preview.png" width="1400" height="1120" loading="lazy" alt="充电、满电、电池供电和混合供电的电源图标"><figcaption>充电时使用绿色，满电接电时使用蓝色。混合供电中的电池辅助使用琥珀色。</figcaption></figure>
+      <figure><img src="previews/power-state-matrix.png" width="1400" height="1632" loading="lazy" alt="六种供电与节能状态的深浅色图标矩阵"><figcaption>六种状态的离屏设计预览，包含低电量与低电量模式。</figcaption></figure>
+    </div>
+    <p><a href="Wattson-v5.0.13-Power-SVG.zip" download>下载 6 枚电源图标 SVG，含渐变时钟</a></p>
+  </section>
+</main>
+<footer>
+  <a href="https://github.com/laleoarrow/battery-monitor/releases/tag/v5.0.13">5.0.13 发行说明</a>
+  <a href="SHA256SUMS.txt">设计文件 SHA-256 校验</a>
+  <a href="../../">Wattson 首页</a>
+</footer>
+</body>
+</html>

@@ -99,7 +99,7 @@ final class CoffeeView: PopoverSection {
 
     func reloadConfiguration() {
         let previous = state
-        controller?.configure(enabled: Settings.coffeeAutomaticEnabled, bundleIDs: Settings.coffeeBundleIDs)
+        controller?.configure(mode: Settings.coffeeAutomaticMode, bundleIDs: Settings.coffeeBundleIDs)
         if active && previous == state { render() }
     }
 
@@ -176,7 +176,7 @@ final class CoffeeView: PopoverSection {
         timeButton.toolTip = "Choose how long to keep this Mac awake"
         appsButton.toolTip = "Manage automatic keep awake"
         appsButton.setAccessibilityLabel(appsButton.toolTip)
-        appsButton.setAccessibilityValue(Settings.coffeeAutomaticEnabled ? "On" : "Off")
+        appsButton.setAccessibilityValue(Settings.coffeeAutomaticMode == .off ? "Off" : "On")
         title.stringValue = state.isActive ? "Awake" : "Keep Awake"
         title.textColor = ready ? PopoverStyle.primaryText : PopoverStyle.secondaryText
         disclosure.isHidden = !ready
@@ -321,9 +321,16 @@ final class CoffeeView: PopoverSection {
 
     func applicationMenu() -> NSMenu {
         let menu = NSMenu()
-        let toggle = menu.addItem(withTitle: "Keep Awake While Apps Run", action: #selector(toggleAuto), keyEquivalent: "")
-        toggle.target = self
-        toggle.state = Settings.coffeeAutomaticEnabled ? .on : .off
+        let modes: [(Settings.CoffeeAutomaticMode, String)] = [
+            (.apps, "Keep Awake While Apps Run"),
+            (.externalPower, "Keep Awake Whenever Plugged In")
+        ]
+        for (mode, title) in modes {
+            let item = menu.addItem(withTitle: title, action: #selector(toggleAuto(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = mode
+            item.state = Settings.coffeeAutomaticMode == mode ? .on : .off
+        }
         menu.addItem(.separator())
         for id in Settings.coffeeBundleIDs {
             let app = CoffeeApp(id: id, dark: PopoverStyle.isDark(effectiveAppearance))
@@ -342,7 +349,10 @@ final class CoffeeView: PopoverSection {
         return menu
     }
 
-    @objc private func toggleAuto() { Settings.coffeeAutomaticEnabled.toggle() }
+    @objc private func toggleAuto(_ sender: NSMenuItem) {
+        guard let mode = sender.representedObject as? Settings.CoffeeAutomaticMode else { return }
+        Settings.coffeeAutomaticMode = Settings.coffeeAutomaticMode == mode ? .off : mode
+    }
 
     @objc private func removeApp(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }

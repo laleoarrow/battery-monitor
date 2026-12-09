@@ -10,6 +10,7 @@ final class CoffeeController: NSObject {
     private var started = false
     private var sessionBlockedUntil: TimeInterval = 0
     private var watchedIDs: [String] = []
+    private var alwaysOnPower = false
     private var applications: NSKeyValueObservation?
     private var powerSource: CFRunLoopSource?
     private var heartbeat: Timer?
@@ -70,8 +71,9 @@ final class CoffeeController: NSObject {
         onChange?()
     }
 
-    func configure(enabled: Bool, bundleIDs: [String]) {
-        watchedIDs = enabled ? bundleIDs : []
+    func configure(mode: Settings.CoffeeAutomaticMode, bundleIDs: [String]) {
+        alwaysOnPower = mode == .externalPower
+        watchedIDs = mode == .off ? [] : bundleIDs
         observeApplications()
         refresh()
     }
@@ -119,9 +121,9 @@ final class CoffeeController: NSObject {
         let matches = watchedIDs.isEmpty ? [] : Self.matches(watchedIDs)
         let availability: CoffeeAvailability = ProcessInfo.processInfo.systemUptime < sessionBlockedUntil
             ? .locked : Self.availability()
-        engine.update(event, availability: availability, matchedIDs: matches, now: Date())
+        engine.update(event, availability: availability, matchedIDs: matches, now: Date(), alwaysOnPower: alwaysOnPower)
         // Coalesce periodic recovery and user activity. No clock runs when both sources are off.
-        let interval: TimeInterval = state.isActive || state.failed ? 10 : (watchedIDs.isEmpty ? 0 : 30)
+        let interval: TimeInterval = state.isActive || state.failed ? 10 : (watchedIDs.isEmpty && !alwaysOnPower ? 0 : 30)
         if interval != (heartbeat?.timeInterval ?? 0) {
             heartbeat?.invalidate()
             heartbeat = nil

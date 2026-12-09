@@ -37,6 +37,27 @@ final class CoffeeEngineTests: XCTestCase {
         XCTAssertEqual(probe.released, [1, 2, 3])
     }
 
+    func testExternalPowerModeResumesWithoutAnAppOrManualTimer() {
+        for condition in [CoffeeAvailability.battery, .unknown, .locked] {
+            let probe = Probe()
+            let engine = CoffeeEngine(io: probe.io)
+            engine.update(.start(.hour), availability: .ready, matchedIDs: codex, now: now)
+            engine.update(.stopManual, availability: .ready, matchedIDs: [], now: now, alwaysOnPower: true)
+            XCTAssertTrue(engine.state.isActive)
+            XCTAssertTrue(probe.released.isEmpty)
+            engine.update(.refresh, availability: condition, matchedIDs: [], now: now, alwaysOnPower: true)
+            XCTAssertFalse(engine.state.isActive)
+            XCTAssertEqual(probe.released, [1, 2, 3])
+            engine.update(.refresh, availability: .ready, matchedIDs: [], now: now, alwaysOnPower: true)
+            XCTAssertTrue(engine.state.isActive)
+            XCTAssertNil(engine.state.manual)
+            XCTAssertNil(engine.state.deadline)
+            XCTAssertTrue(engine.state.matchedIDs.isEmpty)
+            engine.update(.refresh, availability: .ready, matchedIDs: [], now: now)
+            XCTAssertFalse(engine.state.isActive)
+        }
+    }
+
     func testLastAppExitAndManualStopOnlyReleaseAfterBothSourcesEnd() {
         let probe = Probe()
         let engine = CoffeeEngine(io: probe.io)

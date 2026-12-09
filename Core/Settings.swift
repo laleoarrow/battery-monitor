@@ -172,7 +172,7 @@ enum Settings {
     private static let topProcessCountKey = "popover.topProcessCount"
     private static let topProcessesCompactKey = "popover.topProcessesCompact"
     private static let processWhitelistKey = "popover.processWhitelist"
-    private static let coffeeAutomaticKey = "coffee.automaticEnabled"
+    private static let coffeeAutomaticKey = "coffee.automaticMode"
     private static let coffeeBundleIDsKey = "coffee.bundleIDs"
 #if DEBUG
     private static var testDefaults: UserDefaults?
@@ -407,11 +407,20 @@ enum Settings {
         defaults.object(forKey: module.defaultsKey) as? Bool ?? true
     }
 
-    static var coffeeAutomaticEnabled: Bool {
-        get { defaults.object(forKey: coffeeAutomaticKey) as? Bool ?? false }
+    enum CoffeeAutomaticMode: String {
+        case off, apps, externalPower
+    }
+
+    static var coffeeAutomaticMode: CoffeeAutomaticMode {
+        get {
+            if let mode = defaults.string(forKey: coffeeAutomaticKey) {
+                return CoffeeAutomaticMode(rawValue: mode) ?? .off
+            }
+            return defaults.bool(forKey: "coffee.automaticEnabled") ? .apps : .off
+        }
         set {
-            guard coffeeAutomaticEnabled != newValue else { return }
-            defaults.set(newValue, forKey: coffeeAutomaticKey)
+            guard coffeeAutomaticMode != newValue else { return }
+            defaults.set(newValue.rawValue, forKey: coffeeAutomaticKey)
             postChange(.coffeeConfiguration)
         }
     }
