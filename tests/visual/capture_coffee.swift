@@ -110,17 +110,18 @@ private final class MemoryDefaults: UserDefaults {
             row.present(coffee)
             panel.contentView?.layoutSubtreeIfNeeded()
         }
+        let matrix = samples + [("automatic-charging", samples[0].1)]
         for scheme in [Settings.ColorScheme.light, .dark] {
             Settings.colorScheme = scheme
             NSApp.appearance = scheme.appearance
             panel.appearance = scheme.appearance
             background.backgroundColor = scheme == .light ? NSColor(rgb: 0xD9E2ED) : NSColor(rgb: 0x202B38)
             content.setAnimationsEnabled(false)
-            for (name, snapshot) in samples {
+            for (name, snapshot) in matrix {
                 let coffee: CoffeeState
                 switch name {
                 case "charging": coffee = state(manual: .minutes30, seconds: 1115, matches: [ids[0]])
-                case "full": coffee = state(matches: [ids[0]])
+                case "full", "automatic-charging": coffee = state(matches: [ids[0]])
                 case "mixed-supply": coffee = state(manual: .indefinite, matches: [ids[0]])
                 default: coffee = state(.battery)
                 }
@@ -291,7 +292,7 @@ private final class MemoryDefaults: UserDefaults {
         let evidence: [String: Any] = [
             "method": "WindowServer composite of production GlassPopoverPanel and PopoverContentViewController. Fixture power and app matches, verified Codex artwork and guest system app icons. Real-time panel, stepped close-up.",
             "panel": full, "detail": detail, "scale": scale,
-            "rowCrop": NSStringFromRect(crop), "matrix": samples.map { $0.0 }, "additional": variations.map { $0.0 },
+            "rowCrop": NSStringFromRect(crop), "matrix": matrix.map { $0.0 }, "additional": variations.map { $0.0 },
             "hidden": ["seconds": elapsed, "processCPUPercent": (after.cpu - before.cpu) / elapsed * 100,
                        "rssBytesBefore": before.rss, "rssBytesAfter": after.rss,
                        "rowWorkScheduled": row.hasScheduledWorkForTest, "rowAnimations": animationCount(row.layer),

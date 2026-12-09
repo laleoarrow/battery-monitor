@@ -7,6 +7,11 @@
       <stop offset=".52" stop-color="#30d158" stop-opacity=".17"/><stop offset=".84" stop-color="#30d158" stop-opacity=".24"/>
       <stop offset="1" stop-color="#30d158" stop-opacity=".39"/>
     </linearGradient>
+    <linearGradient id="automatic" x1="0" y1=".6" x2="1" y2=".4">
+      <stop stop-color="#30d158" stop-opacity=".14"/><stop offset=".18" stop-color="#30d158" stop-opacity=".09"/>
+      <stop offset=".52" stop-color="#30d158" stop-opacity=".07"/><stop offset=".84" stop-color="#30d158" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#30d158" stop-opacity=".27"/>
+    </linearGradient>
     <linearGradient id="cupFill" x2="0" y2="1">
       <stop stop-color="#30d158" stop-opacity=".84"/><stop offset="1" stop-color="#30d158" stop-opacity=".28"/>
     </linearGradient>
@@ -56,16 +61,6 @@
     </g>
     <g id="wells"><rect y="13" width="28" height="28" rx="8"/><rect x="37" y="14" width="254" height="26" rx="8"/></g>
     <clipPath id="trough"><rect x="37" y="14" width="254" height="26" rx="8"/></clipPath>
-    <g id="pour">
-      <use xlink:href="#wells" fill="#2a2a30"/>
-      <path d="M37 40V30C80 25 137 38 168 35C181 34 186 40 196 40Z" fill="url(#fill)" clip-path="url(#trough)"/>
-      <path d="M31.28 21.72Q39.15 21.72 47 33" stroke="#30d158" fill="none" stroke-width="2.15" stroke-linecap="round"/>
-      <use xlink:href="#tilted" transform="translate(23 16) rotate(55.58) translate(-12 -12)" color="#c7c7cc"/>
-      <use xlink:href="#codex" color="#24242a" x="314" y="27"/>
-      <text x="53" y="31" font-size="12" fill="#edefef" font-weight="500">Awake</text>
-      <text x="265" y="31" font-size="12" fill="#edefef" font-weight="500" text-anchor="end">30:00</text>
-      <path d="M275 26L278.5 29.5L282 26" fill="none" stroke="#a6a8ad" stroke-width=".8"/>
-    </g>
   </defs>
   <rect width="1000" height="780" fill="#f3f5f8"/>
   <g fill="#1f2d3b">
@@ -74,7 +69,16 @@
     <text x="944" y="111" text-anchor="end" font-size="17" fill="#596878">Popover module   /   328 × 54 pt</text>
   </g>
   <rect x="54" y="153" width="892" height="194" rx="32" fill="#19212b"/>
-  <use xlink:href="#pour" transform="translate(90 182.5) scale(2.5)"/>
+  <g id="pour" transform="translate(90 182.5) scale(2.5)">
+    <use xlink:href="#wells" fill="#2a2a30"/>
+    <path d="M37 40V30C80 25 137 38 168 35C181 34 186 40 196 40Z" fill="url(#fill)" clip-path="url(#trough)"/>
+    <path d="M31.28 21.72Q39.15 21.72 47 33" stroke="#30d158" fill="none" stroke-width="2.15" stroke-linecap="round"/>
+    <use xlink:href="#tilted" transform="translate(23 16) rotate(55.58) translate(-12 -12)" color="#c7c7cc"/>
+    <use xlink:href="#codex" color="#24242a" x="314" y="27"/>
+    <text x="53" y="31" font-size="12" fill="#edefef" font-weight="500">Awake</text>
+    <text x="265" y="31" font-size="12" fill="#edefef" font-weight="500" text-anchor="end">30:00</text>
+    <path d="M275 26L278.5 29.5L282 26" fill="none" stroke="#a6a8ad" stroke-width=".8"/>
+  </g>
   <g fill="#536270" font-size="15" font-weight="500">
     <text x="56" y="397">Manual   ·   18 minutes left</text><text x="520" y="397">Automatic   ·   App running</text>
     <text x="56" y="554">Cup motion   ·   2.52 s</text><text x="520" y="554">App change   ·   Every 4 s</text>
@@ -90,7 +94,8 @@
   </g>
   <g transform="translate(535 428) scale(1.2)" fill="#e9ebec" color="#c7c7cc" font-size="12">
     <use xlink:href="#wells" fill="#2a2a30"/><use xlink:href="#cup" x="2" y="15"/><use xlink:href="#codex" color="#24242a" x="314" y="27"/>
-    <text x="53" y="31">Awake</text><text x="266" y="31" text-anchor="end">Automatic</text>
+    <rect x="37" y="14" width="254" height="26" rx="8" fill="url(#automatic)"/>
+    <text x="53" y="31">Awake</text><text x="266" y="31" text-anchor="end" fill="#7ae294">Automatic</text>
     <path d="M275 26L278.5 29.5L282 26" fill="none" stroke="#a6a8ad" stroke-width=".8"/>
   </g>
   <g color="#c7c7cc">

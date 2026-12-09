@@ -5,7 +5,7 @@ final class CoffeeView: PopoverSection {
     static let preferredHeight: CGFloat = 54
     private let well = CALayer()
     private let cup = CoffeeCup()
-    private let track = CALayer()
+    private let track = CAGradientLayer()
     private let liquid = CAGradientLayer()
     private let level = CAShapeLayer()
     private let stream = CAShapeLayer()
@@ -38,6 +38,9 @@ final class CoffeeView: PopoverSection {
         liquid.startPoint = CGPoint(x: 0, y: 0.6)
         liquid.endPoint = CGPoint(x: 1, y: 0.4)
         liquid.locations = [0, 0.18, 0.52, 0.84, 1]
+        track.startPoint = liquid.startPoint
+        track.endPoint = liquid.endPoint
+        track.locations = liquid.locations
         level.frame = track.bounds
         liquid.mask = level
         track.addSublayer(liquid)
@@ -135,6 +138,7 @@ final class CoffeeView: PopoverSection {
             PopoverStyle.setWithoutAnimation {
                 self.well.backgroundColor = PopoverStyle.well.cgColor
                 self.track.backgroundColor = PopoverStyle.well.cgColor
+                self.refreshTrack()
                 self.liquid.colors = [0.32, 0.23, 0.17, 0.24, 0.39].map {
                     self.tint.withAlphaComponent($0 * (contrast ? 0.6 : 1)).cgColor
                 }
@@ -144,6 +148,22 @@ final class CoffeeView: PopoverSection {
                                   dark: PopoverStyle.isDark(self.effectiveAppearance))
             }
             hover.setTintColor(tint)
+        }
+    }
+
+    private func refreshTrack() {
+        // Automatic has no remaining time. Let the app side carry the accent
+        // and leave the liquid mask exclusively for manual sessions.
+        if state.isActive && state.manual == nil {
+            let contrast = PopoverStyle.isHighContrast(effectiveAppearance)
+            track.colors = [0.14, 0.09, 0.07, 0.16, 0.27].map {
+                tint.withAlphaComponent($0 * (contrast ? 0.6 : 1)).cgColor
+            }
+            value.textColor = tint.blended(withFraction: contrast ? 0.65 : 0.36, of: PopoverStyle.primaryText)
+        } else {
+            track.colors = nil
+            value.textColor = state.failed ? PopoverStyle.red :
+                (state.isActive ? PopoverStyle.primaryText : PopoverStyle.secondaryText)
         }
     }
 
@@ -159,14 +179,13 @@ final class CoffeeView: PopoverSection {
         appsButton.setAccessibilityValue(Settings.coffeeAutomaticEnabled ? "On" : "Off")
         title.stringValue = state.isActive ? "Awake" : "Keep Awake"
         title.textColor = ready ? PopoverStyle.primaryText : PopoverStyle.secondaryText
-        value.textColor = state.failed ? PopoverStyle.red :
-            (state.isActive ? PopoverStyle.primaryText : PopoverStyle.secondaryText)
         disclosure.isHidden = !ready
         hover.update(regions: [.init(rect: well.frame, enabled: ready, cornerRadius: 8),
                                .init(rect: track.frame, enabled: ready, cornerRadius: 8),
                                .init(rect: coin.layer.frame, enabled: true)])
         effectiveAppearance.performAsCurrentDrawingAppearance {
             PopoverStyle.setWithoutAnimation {
+                self.refreshTrack()
                 self.cup.layer.opacity = ready ? 1 : 0.56
                 self.refreshCup()
                 let matches = self.state.matchedIDs

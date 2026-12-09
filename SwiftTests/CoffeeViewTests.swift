@@ -53,6 +53,40 @@ final class CoffeeViewTests: XCTestCase {
         }
     }
 
+    func testAutomaticTintTracksPowerAndClearsWithoutMaskingManualProgress() throws {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        let ids = ["com.openai.codex"]
+        let track = try XCTUnwrap(row.layer?.sublayers?.first { $0.frame == CoffeePour.trough } as? CAGradientLayer)
+        let level = try XCTUnwrap(track.sublayers?.first?.mask as? CAShapeLayer)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua, .accessibilityHighContrastDarkAqua] {
+            row.appearance = NSAppearance(named: appearance)
+            row.present(state(apps: ids))
+            let label = try XCTUnwrap(row.subviews.compactMap { $0 as? NSTextField }
+                .first { $0.stringValue == "Automatic" })
+            for charging in [true, false] {
+                row.update(snapshot: .init(plugged: true, batteryW: charging ? 10 : 0))
+                let colors = try XCTUnwrap(track.colors as? [CGColor])
+                let start = try XCTUnwrap(colors.first)
+                let end = try XCTUnwrap(colors.last)
+                XCTAssertGreaterThan(end.alpha, start.alpha)
+                let text = try XCTUnwrap(label.textColor?.usingColorSpace(.sRGB))
+                XCTAssertEqual(text.greenComponent > text.blueComponent, charging)
+                XCTAssertEqual(level.path?.boundingBoxOfPath.width, 0)
+                XCTAssertFalse(row.hasScheduledWorkForTest)
+            }
+            row.present(state(.hour, seconds: 1800, apps: ids))
+            XCTAssertNil(track.colors)
+            XCTAssertEqual(try XCTUnwrap(level.path).boundingBoxOfPath.width, track.bounds.width / 2, accuracy: 0.1)
+            row.present(state(apps: ids))
+            XCTAssertNotNil(track.colors)
+            row.present(state(apps: ids, failed: true))
+            XCTAssertNil(track.colors)
+            row.present(state())
+            XCTAssertNil(track.colors)
+        }
+    }
+
     func testMenusOperateOnStableIdentitiesAndRetainAnEmptyList() throws {
         let row = CoffeeView()
         let menu = row.applicationMenu()
