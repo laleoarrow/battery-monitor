@@ -22,8 +22,8 @@ final class TopProcessSettingsTests: XCTestCase {
         super.tearDown()
     }
 
-    func testNewModuleDefaultsVisibleAtEndAndCountDefaultsThreeWithoutWriting() {
-        XCTAssertEqual(Settings.Module.allCases.last, .topProcesses)
+    func testProcessModuleDefaultsVisibleAndCountDefaultsThreeWithoutWriting() {
+        XCTAssertEqual(Settings.Module.allCases.suffix(2), [.topProcesses, .coffee])
         XCTAssertEqual(Settings.Module.topProcesses.title, "Process Activity")
         XCTAssertTrue(Settings.isModuleVisible(.topProcesses))
         XCTAssertEqual(Settings.topProcessCount, 3)

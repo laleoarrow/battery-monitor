@@ -260,6 +260,23 @@ enum ModuleIconArtwork {
                     path.lineJoinStyle = .round
                     path.stroke()
                 }
+            case .coffee:
+                stroke(coffeeHandle, color: ink, width: 1.45 * contrastScale)
+                do {
+                    let path = CGMutablePath()
+                    path.move(to: NSPoint(x: 6.6, y: 12.2))
+                    path.addCurve(to: NSPoint(x: 21, y: 11.6), control1: NSPoint(x: 11.2, y: 10.4), control2: NSPoint(x: 15.7, y: 13.6))
+                    path.addLine(to: NSPoint(x: 20.8, y: 14.2))
+                    path.addCurve(to: NSPoint(x: 14.2, y: 20.7), control1: NSPoint(x: 20.55, y: 18.3), control2: NSPoint(x: 18, y: 20.7))
+                    path.addLine(to: NSPoint(x: 13.4, y: 20.7))
+                    path.addCurve(to: NSPoint(x: 6.8, y: 14.2), control1: NSPoint(x: 9.6, y: 20.7), control2: NSPoint(x: 7.05, y: 18.3))
+                    path.closeSubpath()
+                    drawGradient(path, strokeWidth: nil,
+                                 colors: [accent.withAlphaComponent((increasedContrast ? 1 : 0.84)).cgColor, accent.withAlphaComponent((increasedContrast ? 1 : 0.28)).cgColor],
+                                 locations: [0, 1], start: NSPoint(x: 13.8, y: 11.6), end: NSPoint(x: 13.8, y: 20.7))
+                }
+                stroke(coffeeBowl, color: ink, width: 1.45 * contrastScale)
+                stroke(coffeeSteam, color: accent, width: 1.45 * contrastScale)
             }
             return true
         }
@@ -943,6 +960,35 @@ enum ModuleIconArtwork {
         image.isTemplate = false
         return image
     }
+
+    static let coffeeHandle: CGPath = {
+        let path = CGMutablePath()
+        path.move(to: NSPoint(x: 6.5, y: 10.2))
+        path.addLine(to: NSPoint(x: 5.1, y: 10.2))
+        path.addCurve(to: NSPoint(x: 6.9, y: 16.6), control1: NSPoint(x: 0.6, y: 10.2), control2: NSPoint(x: 0.7, y: 16.6))
+        return path
+    }()
+
+    static let coffeeBowl: CGPath = {
+        let path = CGMutablePath()
+        path.move(to: NSPoint(x: 6.2, y: 8.4))
+        path.addLine(to: NSPoint(x: 21.4, y: 8.4))
+        path.addLine(to: NSPoint(x: 20.8, y: 14.2))
+        path.addCurve(to: NSPoint(x: 14.2, y: 20.7), control1: NSPoint(x: 20.55, y: 18.3), control2: NSPoint(x: 18, y: 20.7))
+        path.addLine(to: NSPoint(x: 13.4, y: 20.7))
+        path.addCurve(to: NSPoint(x: 6.8, y: 14.2), control1: NSPoint(x: 9.6, y: 20.7), control2: NSPoint(x: 7.05, y: 18.3))
+        path.closeSubpath()
+        return path
+    }()
+
+    static let coffeeSteam: CGPath = {
+        let path = CGMutablePath()
+        path.move(to: NSPoint(x: 11.4, y: 5.6))
+        path.addCurve(to: NSPoint(x: 11.3, y: 2.2), control1: NSPoint(x: 12.3, y: 4.2), control2: NSPoint(x: 10.3, y: 3.7))
+        path.move(to: NSPoint(x: 16.2, y: 5.6))
+        path.addCurve(to: NSPoint(x: 16.1, y: 2.2), control1: NSPoint(x: 17.1, y: 4.2), control2: NSPoint(x: 15.1, y: 3.7))
+        return path
+    }()
 
     private static func drawGradient(_ path: CGPath, strokeWidth: CGFloat?,
                                      colors: [CGColor], locations: [CGFloat],

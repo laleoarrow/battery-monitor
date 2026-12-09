@@ -9,7 +9,7 @@ from PIL import Image
 
 ASSETS = Path(__file__).resolve().parent
 image = Image.open(ASSETS / "vector-preview.png").convert("RGB")
-assert image.size == (1680, 660), "Unexpected proof layout; do not use stale sample coordinates"
+assert image.size == (1960, 660), "Unexpected proof layout; do not use stale sample coordinates"
 background = image.getpixel((0, 0))
 
 
@@ -37,6 +37,8 @@ values = {
     "clockSectorStrongBlue": peak(4, 16, 10.8, 2),
     "clockSectorOutsideBlue": peak(4, 18, 6, 2),
     "clockHandBlue": peak(4, 16, 12.3, 2),
+    "coffeeUpperBlue": peak(6, 14, 13.5, 2),
+    "coffeeLowerBlue": peak(6, 14, 19, 2),
 }
 ring = ET.parse(ASSETS / "ring.svg").getroot()
 sweep = next(e for e in ring if e.get("stroke") == "url(#powerArc)")
@@ -59,6 +61,7 @@ checks = {
     "clockSectorFadesTowardHand": background[2] < values["clockSectorFaintBlue"]
         < values["clockSectorStrongBlue"] < values["clockHandBlue"],
     "clockSectorStaysInsideRegion": values["clockSectorOutsideBlue"] == background[2],
+    "coffeeFadesTowardBase": background[2] < values["coffeeLowerBlue"] < values["coffeeUpperBlue"],
 }
 result = {
     "source": "Offscreen production vector renderer; no screenshot pixels were edited.",

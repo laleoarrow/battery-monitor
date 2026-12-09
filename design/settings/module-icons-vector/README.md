@@ -10,6 +10,8 @@ The editable SVG masters follow the user-selected Modules reference:
 - Process Activity: three horizontal outlined bars ordered from longest to
   shortest, with blue gradients in the two longer bars and a neutral outline
   for the shortest, following the user's horizontal-layout correction.
+- Keep Awake uses a left-handled cup with a curved blue liquid surface and
+  two short steam strokes. Its right lip is the pouring point at (21.4, 8.4).
 
 Each SVG uses a transparent 24 × 24 artboard and contains only native vector
 paths, circles and rounded rectangles. There are no embedded raster images,
@@ -83,7 +85,7 @@ historical evidence of the ordering layout. A fresh VM window capture belongs
 to the integrated app validation. No installed application or release is changed
 by this vector-source update.
 
-Verification: the six SVGs pass XML/vector-only checks, generated Swift is
+Previous six-icon verification: the six SVGs pass XML/vector-only checks, generated Swift is
 deterministic, production Swift typechecking passes with warnings as errors, and
 all eight non-interactive Settings contract tests pass. No test assertions were
 removed. The new artwork file was added to that harness's explicit compiler
@@ -93,5 +95,5 @@ main integrated candidate workflow.
 The macOS 12 deployment-target typecheck also passes. `verify-preview.py`
 (requires Pillow) reads the unedited native PNG to check flow fade-in, the upper
 blue sweep and solid lower rim, needle/end alignment, bar fade, History area
-fade, and the Clock sector's fade and clipping.
+fade, the Clock sector's fade and clipping, and the Keep Awake liquid gradient.
 It compares displayed RGB levels rather than assuming linear alpha mixing.

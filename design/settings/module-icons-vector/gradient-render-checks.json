@@ -10,7 +10,8 @@
     "historyAreaFadesDownward": true,
     "historyFillQuieterThanStroke": true,
     "clockSectorFadesTowardHand": true,
-    "clockSectorStaysInsideRegion": true
+    "clockSectorStaysInsideRegion": true,
+    "coffeeFadesTowardBase": true
   },
   "pixels": {
     "backgroundRGB": [
@@ -44,6 +45,8 @@
     "clockSectorStrongBlue": 67,
     "clockSectorOutsideBlue": 34,
     "clockHandBlue": 255,
+    "coffeeUpperBlue": 197,
+    "coffeeLowerBlue": 122,
     "rimEndpointAngleDegrees": -44.99999999999999,
     "pointerAngleDegrees": -45.000000000000014
   },

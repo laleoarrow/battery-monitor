@@ -314,7 +314,7 @@ final class PopoverRuntimeView: PopoverSection {
 #endif
 }
 
-private final class PopoverButton: NSButton {
+final class PopoverButton: NSButton {
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
         scrollToVisible(bounds.insetBy(dx: -2, dy: -2))
@@ -876,6 +876,7 @@ final class PopoverContentViewController: NSViewController {
     private let laneView = LaneView()
     private let historyView = HistoryView()
     private let topProcessesView = TopProcessesView()
+    let coffeeView = CoffeeView()
     private var topProcessesHeight: NSLayoutConstraint?
     private var latestTopProcesses: TopProcessesState = .loading
     private let footer = PopoverFooterView()
@@ -961,7 +962,7 @@ final class PopoverContentViewController: NSViewController {
             // Keep their foreground clear; Classic retains its own fallback.
             let needsOpaqueForeground = reduceTransparency && !(view.window is GlassPopoverPanel)
             view.layer?.backgroundColor = needsOpaqueForeground ? PopoverStyle.surface.cgColor : nil
-            for section in [header, runtimeView, flowView, ringView, laneView, historyView, topProcessesView, footer] {
+            for section in [header, runtimeView, flowView, ringView, laneView, historyView, topProcessesView, coffeeView, footer] {
                 section.refreshAppearance()
             }
             update(snapshot: latestSnapshot, history: latestHistory,
@@ -979,6 +980,7 @@ final class PopoverContentViewController: NSViewController {
         if isVisible(.topProcesses) {
             total += topProcessesView.contentHeight
         }
+        if isVisible(.coffee) { total += CoffeeView.preferredHeight }
         return total + 24
     }
 
@@ -1024,6 +1026,8 @@ final class PopoverContentViewController: NSViewController {
             laneView.update(snapshot: latestSnapshot)
         case .history:
             updateHistory()
+        case .coffee:
+            coffeeView.update(snapshot: latestSnapshot)
         case .topProcesses:
             let color = latestSnapshot.state == .mixedSupply
                 ? PopoverStyle.blue : PopoverStyle.stateColor(latestSnapshot.state)
@@ -1084,12 +1088,14 @@ final class PopoverContentViewController: NSViewController {
         }
         // A red source indicator reports failure; it is not stale power-flow
         // telemetry. Keep it breathing while the other degraded modules stop.
+        coffeeView.setAnimationsEnabled(enabled && !coffeeView.isHidden)
         runtimeView.setAnimationsEnabled(enabled && !runtimeView.isHidden)
     }
 
     func setPresentationActive(_ active: Bool) {
         presentationActive = active
         scrollView.flowScroller.setPresentationActive(active)
+        coffeeView.setPresentationActive(active && isVisible(.coffee))
         runtimeView.setPresentationActive(active && isVisible(.runtime))
         footer.setHoverPresentationActive(active)
         historyView.setPresentationActive(active)
@@ -1102,6 +1108,8 @@ final class PopoverContentViewController: NSViewController {
     var processActivityHelpWindow: NSWindow? { topProcessesView.helpWindow }
 
     private func removeAnimationsRecursively(from layer: CALayer) {
+        // Coffee has its own power source and stays live during telemetry outages.
+        if animationsEnabled && layer === coffeeView.layer { return }
         layer.removeAllAnimations()
         layer.sublayers?.forEach(removeAnimationsRecursively)
     }
@@ -1165,6 +1173,7 @@ final class PopoverContentViewController: NSViewController {
             laneView.heightAnchor.constraint(equalToConstant: LaneView.preferredHeight),
             historyView.heightAnchor.constraint(equalToConstant: HistoryView.preferredHeight),
             processesHeight,
+            coffeeView.heightAnchor.constraint(equalToConstant: CoffeeView.preferredHeight),
             footer.heightAnchor.constraint(equalToConstant: PopoverFooterView.preferredHeight),
         ])
 
@@ -1200,6 +1209,8 @@ final class PopoverContentViewController: NSViewController {
             guard let change = notification.userInfo?[Settings.changeUserInfoKey]
                     as? Settings.Change else { return }
             switch change {
+            case .coffeeConfiguration:
+                self?.coffeeView.reloadConfiguration()
             case .scrollbarStyle:
                 self?.scrollView.setScrollbarStyle(Settings.scrollbarStyle)
             case .module:
@@ -1227,6 +1238,7 @@ final class PopoverContentViewController: NSViewController {
         case .lanes: return laneView
         case .history: return historyView
         case .topProcesses: return topProcessesView
+        case .coffee: return coffeeView
         }
     }
 
@@ -1256,7 +1268,7 @@ final class PopoverContentViewController: NSViewController {
             (.runtime, runtimeView),
             (.flow, flowView), (.ring, ringView),
             (.lanes, laneView), (.history, historyView),
-            (.topProcesses, topProcessesView),
+            (.topProcesses, topProcessesView), (.coffee, coffeeView),
         ]
         for (module, moduleView) in views {
             let wasHidden = moduleView.isHidden
@@ -1271,6 +1283,7 @@ final class PopoverContentViewController: NSViewController {
             }
         }
         topProcessesView.setPresentationActive(presentationActive && isVisible(.topProcesses))
+        coffeeView.setPresentationActive(presentationActive && isVisible(.coffee))
         runtimeView.setPresentationActive(presentationActive && isVisible(.runtime))
         if animationsEnabled { setAnimationsEnabled(true) }
         heightDidChange?(preferredHeight)
@@ -1515,7 +1528,7 @@ final class PopoverContentViewController: NSViewController {
             (layer.animationKeys()?.count ?? 0)
                 + (layer.sublayers ?? []).reduce(0) { $0 + count($1) }
         }
-        return [flowView, ringView, laneView, historyView]
+        return [flowView, ringView, laneView, historyView, coffeeView]
             .compactMap(\.layer)
             .reduce(0) { $0 + count($1) }
     }

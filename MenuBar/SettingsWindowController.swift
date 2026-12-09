@@ -2716,7 +2716,7 @@ private final class MenuBarIconSettingsSectionController: NSObject,
             switch change {
             case .menuBarIconStyle, .menuBarPercentage:
                 self.refreshSelection()
-            case .checkForUpdatesOnLaunch, .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .scrollbarStyle, .inAppLogoStyle, .dockIconStyle:
+            case .checkForUpdatesOnLaunch, .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .coffeeConfiguration, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .scrollbarStyle, .inAppLogoStyle, .dockIconStyle:
                 break
             }
         }
@@ -3518,6 +3518,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
         case .history: return "See recent power use over time."
         case .runtime: return "See time to full charge or remaining battery time."
         case .topProcesses: return "See processes with the highest recent activity."
+        case .coffee: return "Use a timer or selected apps while your Mac is plugged in."
         }
     }
 

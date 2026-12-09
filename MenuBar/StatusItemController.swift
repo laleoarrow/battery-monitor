@@ -281,6 +281,7 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         }
 
         started = true
+        MainActor.assumeIsolated { popover.startCoffee() }
         if let initial = startupPlan.snapshot {
             snapshot = initial
             if startupPlan.shouldRecordHistory {
@@ -325,6 +326,8 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             switch notification.userInfo?[Settings.changeUserInfoKey] as? Settings.Change {
             case .menuBarPercentage, .menuBarIconStyle:
                 self?.refreshStatusItem()
+            case .coffeeConfiguration:
+                break
             case .module(.topProcesses):
                 self?.refreshTopProcessesMonitoring()
             case .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .checkForUpdatesOnLaunch, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .inAppLogoStyle, .dockIconStyle, .scrollbarStyle:

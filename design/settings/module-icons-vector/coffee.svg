@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="#E9E9E9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<title>Wattson Keep Awake module</title>
+<defs>
+<linearGradient id="coffee" gradientUnits="userSpaceOnUse" x1="13.8" y1="11.6" x2="13.8" y2="20.7">
+<stop offset="0" stop-color="#0A84FF" stop-opacity="0.84"/>
+<stop offset="1" stop-color="#0A84FF" stop-opacity="0.28"/>
+</linearGradient>
+</defs>
+<path data-layer="coffeeHandle" d="M 6.5 10.2 L 5.1 10.2 C 0.6 10.2 0.7 16.6 6.9 16.6" stroke="currentColor" stroke-width="1.45"/>
+<path d="M 6.6 12.2 C 11.2 10.4 15.7 13.6 21 11.6 L 20.8 14.2 C 20.55 18.3 18 20.7 14.2 20.7 L 13.4 20.7 C 9.6 20.7 7.05 18.3 6.8 14.2 Z" fill="url(#coffee)" data-contrast="solid"/>
+<path data-layer="coffeeBowl" d="M 6.2 8.4 L 21.4 8.4 L 20.8 14.2 C 20.55 18.3 18 20.7 14.2 20.7 L 13.4 20.7 C 9.6 20.7 7.05 18.3 6.8 14.2 Z" stroke="currentColor" stroke-width="1.45"/>
+<path data-layer="coffeeSteam" d="M 11.4 5.6 C 12.3 4.2 10.3 3.7 11.3 2.2 M 16.2 5.6 C 17.1 4.2 15.1 3.7 16.1 2.2" stroke="#0A84FF" stroke-width="1.45"/>
+</svg>

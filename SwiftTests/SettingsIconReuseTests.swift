@@ -54,7 +54,7 @@ final class SettingsIconReuseTests: XCTestCase {
                 $0.identifier?.rawValue.hasPrefix("settings.\(section).icon.") == true
             }
         }
-        XCTAssertEqual(result.count, 11)
+        XCTAssertEqual(result.count, Settings.Module.allCases.count + ModuleIconArtwork.GeneralIcon.allCases.count)
         return result
     }
 

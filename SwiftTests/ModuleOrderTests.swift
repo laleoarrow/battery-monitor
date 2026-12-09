@@ -30,20 +30,58 @@ final class ModuleOrderSettingsTests: XCTestCase {
     }
 
     func testDefaultOrderDoesNotPersistAValue() {
-        XCTAssertEqual(Settings.moduleOrder, [.flow, .ring, .lanes, .history, .runtime, .topProcesses])
+        XCTAssertEqual(Settings.moduleOrder, [.flow, .ring, .lanes, .history, .runtime, .topProcesses, .coffee])
         XCTAssertNil(defaults.object(forKey: key))
+    }
+
+    func testCoffeeAppendsToExistingOrderAndPreservesHiddenModulesWithoutWriting() {
+        let saved = ["history", "topProcesses", "ring", "flow", "runtime", "lanes"]
+        defaults.set(saved, forKey: key)
+        defaults.set(false, forKey: Settings.Module.ring.defaultsKey)
+        XCTAssertEqual(Settings.moduleOrder.map(\.rawValue), saved + ["coffee"])
+        XCTAssertEqual(defaults.stringArray(forKey: key), saved)
+        XCTAssertFalse(Settings.isModuleVisible(.ring))
+        XCTAssertTrue(Settings.isModuleVisible(.coffee))
+        XCTAssertNil(defaults.object(forKey: Settings.Module.coffee.defaultsKey))
+    }
+
+    func testAutomaticCoffeeIsOptInAndEmptyListSurvivesReopening() {
+        XCTAssertFalse(Settings.coffeeAutomaticEnabled)
+        XCTAssertEqual(Settings.coffeeBundleIDs, ["com.openai.codex"])
+        XCTAssertNil(defaults.object(forKey: "coffee.automaticEnabled"))
+        XCTAssertNil(defaults.object(forKey: "coffee.bundleIDs"))
+        var changes: [Settings.Change] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: Settings.didChange, object: nil, queue: nil
+        ) { note in
+            changes.append(note.userInfo?[Settings.changeUserInfoKey] as! Settings.Change)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        Settings.coffeeAutomaticEnabled = true
+        Settings.coffeeAutomaticEnabled = true
+        Settings.coffeeBundleIDs = [" com.openai.codex ", "", "COM.OPENAI.CODEX", "com.apple.Safari"]
+        XCTAssertEqual(Settings.coffeeBundleIDs, ["com.openai.codex", "com.apple.Safari"])
+        Settings.coffeeBundleIDs = ["com.openai.codex", "com.apple.Safari"]
+        Settings.coffeeBundleIDs = []
+        XCTAssertEqual(changes, [.coffeeConfiguration, .coffeeConfiguration, .coffeeConfiguration])
+        Settings.setModule(.coffee, visible: false)
+        Settings.configureForTest(defaults: UserDefaults(suiteName: suite)!)
+        XCTAssertTrue(Settings.coffeeAutomaticEnabled)
+        XCTAssertEqual(Settings.coffeeBundleIDs, [])
+        XCTAssertFalse(Settings.isModuleVisible(.coffee))
     }
 
     func testUnknownDuplicateAndMissingModulesNormalizeWithoutRewriting() {
         let saved = ["runtime", "future", "history", "runtime"]
         defaults.set(saved, forKey: key)
-        XCTAssertEqual(Settings.moduleOrder, [.runtime, .history, .flow, .ring, .lanes, .topProcesses])
+        XCTAssertEqual(Settings.moduleOrder, [.runtime, .history, .flow, .ring, .lanes, .topProcesses, .coffee])
         XCTAssertEqual(defaults.stringArray(forKey: key), saved)
     }
 
     func testMalformedElementsRetainKnownModulesAndWrongContainersUseDefault() {
         defaults.set(["history", 3, false, ["flow"], "ring"] as [Any], forKey: key)
-        XCTAssertEqual(Settings.moduleOrder, [.history, .ring, .flow, .lanes, .runtime, .topProcesses])
+        XCTAssertEqual(Settings.moduleOrder, [.history, .ring, .flow, .lanes, .runtime, .topProcesses, .coffee])
         XCTAssertEqual(defaults.array(forKey: key)?.count, 5)
         for invalid: Any in ["history", 4, ["history": 1], [] as [String], ["unknown"]] {
             defaults.set(invalid, forKey: key)
@@ -53,9 +91,9 @@ final class ModuleOrderSettingsTests: XCTestCase {
 
     func testSetterPersistsNormalizedOrderAndSurvivesReopeningStore() {
         Settings.moduleOrder = [.runtime, .history, .runtime]
-        XCTAssertEqual(defaults.stringArray(forKey: key), ["runtime", "history", "flow", "ring", "lanes", "topProcesses"])
+        XCTAssertEqual(defaults.stringArray(forKey: key), ["runtime", "history", "flow", "ring", "lanes", "topProcesses", "coffee"])
         Settings.configureForTest(defaults: UserDefaults(suiteName: suite)!)
-        XCTAssertEqual(Settings.moduleOrder, [.runtime, .history, .flow, .ring, .lanes, .topProcesses])
+        XCTAssertEqual(Settings.moduleOrder, [.runtime, .history, .flow, .ring, .lanes, .topProcesses, .coffee])
     }
 
     func testOnlyChangedOrderNotifiesAfterPersistence() {
@@ -76,7 +114,7 @@ final class ModuleOrderSettingsTests: XCTestCase {
         Settings.moduleOrder = Settings.Module.allCases
 
         XCTAssertEqual(changes, [.moduleOrder, .moduleOrder])
-        XCTAssertEqual(observed, [[.runtime, .flow, .ring, .lanes, .history, .topProcesses], Settings.Module.allCases])
+        XCTAssertEqual(observed, [[.runtime, .flow, .ring, .lanes, .history, .topProcesses, .coffee], Settings.Module.allCases])
     }
 
     func testNoOpSetterDoesNotRewriteMalformedButEquivalentStoredOrder() {
@@ -89,7 +127,7 @@ final class ModuleOrderSettingsTests: XCTestCase {
     func testHiddenModulesKeepTheirPositionAndVisibilityIsIndependent() {
         Settings.setModule(.history, visible: false)
         Settings.setModule(.runtime, visible: false)
-        let order: [Settings.Module] = [.runtime, .history, .lanes, .ring, .flow, .topProcesses]
+        let order: [Settings.Module] = [.runtime, .history, .lanes, .ring, .flow, .topProcesses, .coffee]
         Settings.moduleOrder = order
         XCTAssertFalse(Settings.isModuleVisible(.history))
         XCTAssertFalse(Settings.isModuleVisible(.runtime))
@@ -106,7 +144,7 @@ final class ModuleOrderSettingsTests: XCTestCase {
     func testExternalWritesAndRemovalAreReadDirectly() {
         let external = UserDefaults(suiteName: suite)!
         external.set(["lanes", "ring"], forKey: key)
-        XCTAssertEqual(Settings.moduleOrder, [.lanes, .ring, .flow, .history, .runtime, .topProcesses])
+        XCTAssertEqual(Settings.moduleOrder, [.lanes, .ring, .flow, .history, .runtime, .topProcesses, .coffee])
         external.removeObject(forKey: key)
         XCTAssertEqual(Settings.moduleOrder, Settings.Module.allCases)
     }
@@ -149,7 +187,7 @@ final class ModuleOrderViewTests: XCTestCase {
     }
 
     func testSavedOrderControlsActualFramesAndQuickMenu() {
-        let order: [Settings.Module] = [.runtime, .history, .lanes, .ring, .flow, .topProcesses]
+        let order: [Settings.Module] = [.runtime, .coffee, .history, .lanes, .ring, .flow, .topProcesses]
         Settings.moduleOrder = order
         let content = PopoverContentViewController()
         content.setViewportHeight(content.preferredHeight)
@@ -163,7 +201,8 @@ final class ModuleOrderViewTests: XCTestCase {
             assertVerticallyAdjacent(first, second)
         }
         // Moving battery visibility to the quick menu reclaims its 26-point row.
-        XCTAssertEqual(content.preferredHeight, 773 + TopProcessesView.preferredHeight(count: 3))
+        XCTAssertEqual(content.preferredHeight, 773 + TopProcessesView.preferredHeight(count: 3)
+                       + CoffeeView.preferredHeight)
     }
 
     func testLiveOrderRetainsObjectsDataHeightScrollFocusAndHistoryAttachment() throws {
@@ -236,7 +275,7 @@ final class ModuleOrderViewTests: XCTestCase {
         let fullHeight = content.preferredHeight
         Settings.setModule(.history, visible: false)
         Settings.setModule(.runtime, visible: false)
-        let order: [Settings.Module] = [.runtime, .history, .flow, .lanes, .ring, .topProcesses]
+        let order: [Settings.Module] = [.runtime, .history, .flow, .lanes, .ring, .topProcesses, .coffee]
 
         Settings.moduleOrder = order
 
@@ -245,7 +284,7 @@ final class ModuleOrderViewTests: XCTestCase {
         XCTAssertTrue(content.moduleIsHiddenForTest(.runtime))
         XCTAssertEqual(content.preferredHeight,
                        fullHeight - HistoryView.preferredHeight - PopoverRuntimeView.preferredHeight)
-        XCTAssertEqual(content.moduleMenuItemsForTest.map(\.state), [.off, .off, .on, .on, .on, .on])
+        XCTAssertEqual(content.moduleMenuItemsForTest.map(\.state), [.off, .off, .on, .on, .on, .on, .on])
         content.toggleModuleFromMenuForTest(.runtime)
         Settings.setModule(.history, visible: true)
         content.setViewportHeight(content.preferredHeight)
@@ -259,7 +298,7 @@ final class ModuleOrderViewTests: XCTestCase {
         _ = content.view
         for module in Settings.Module.allCases { Settings.setModule(module, visible: false) }
         let height = content.preferredHeight
-        let order: [Settings.Module] = [.history, .runtime, .lanes, .flow, .ring, .topProcesses]
+        let order: [Settings.Module] = [.history, .runtime, .lanes, .flow, .ring, .topProcesses, .coffee]
         Settings.moduleOrder = order
         content.setViewportHeight(height)
         XCTAssertEqual(height, PopoverHeaderView.preferredHeight + PopoverFooterView.preferredHeight + 24)

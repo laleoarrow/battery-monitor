@@ -1,0 +1,170 @@
+import AppKit
+import XCTest
+@testable import Wattson
+
+final class CoffeeViewTests: XCTestCase {
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        _ = NSApplication.shared
+        defaults = UserDefaults(suiteName: testDefaultsSuite("CoffeeView"))!
+        Settings.configureForTest(defaults: defaults)
+    }
+
+    override func tearDown() {
+        Settings.resetTestConfiguration()
+        defaults = nil
+        super.tearDown()
+    }
+
+    private func state(_ manual: CoffeeDuration? = nil, seconds: Double? = nil, apps: [String] = [],
+                       availability: CoffeeAvailability = .ready, failed: Bool = false) -> CoffeeState {
+        CoffeeState(availability: availability, manual: manual, deadline: seconds.map(Date.init(timeIntervalSinceNow:)),
+                    matchedIDs: apps, isActive: !failed && availability == .ready && (manual != nil || !apps.isEmpty),
+                    failed: failed)
+    }
+
+    func testReadoutAndMenuDistinguishRequestedAndActualState() {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        let ids = ["com.openai.codex"]
+        row.present(state())
+        XCTAssertEqual(row.descriptionForTest, "30 min")
+        XCTAssertEqual(row.durationMenu().items.map(\.title), ["30 Minutes", "1 Hour", "2 Hours", "Until Stopped"])
+        row.present(state(.twoHours, seconds: 3615, apps: ids))
+        XCTAssertEqual(row.descriptionForTest, "1:00:15")
+        XCTAssertEqual(row.durationMenu().items[2].state, .on)
+        XCTAssertEqual(row.durationMenu().items.last?.title, "Stop Manual Session")
+        row.present(state(.indefinite))
+        XCTAssertEqual(row.descriptionForTest, "Until Stopped")
+        row.present(state(apps: ids))
+        XCTAssertEqual(row.descriptionForTest, "Automatic")
+        XCTAssertEqual(row.displayedIDForTest, ids[0])
+        XCTAssertFalse(row.hasScheduledWorkForTest)
+        row.present(state(.hour, seconds: 300, failed: true), pour: true)
+        XCTAssertEqual(row.descriptionForTest, "Failed · Retrying")
+        XCTAssertFalse(row.isPouringForTest)
+        for (condition, label) in [(CoffeeAvailability.battery, "Connect power"), (.unknown, "Power unknown"),
+                                   (.locked, "Locked")] {
+            row.present(state(availability: condition))
+            XCTAssertEqual(row.descriptionForTest, label)
+            XCTAssertEqual(row.subviews.compactMap { ($0 as? NSButton)?.isEnabled }, [false, false, true])
+        }
+    }
+
+    func testMenusOperateOnStableIdentitiesAndRetainAnEmptyList() throws {
+        let row = CoffeeView()
+        let menu = row.applicationMenu()
+        XCTAssertEqual(menu.items[0].state, .off)
+        menu.performActionForItem(at: 0)
+        XCTAssertTrue(Settings.coffeeAutomaticEnabled)
+        let removal = try XCTUnwrap(menu.items[2].submenu)
+        Settings.coffeeBundleIDs = ["com.apple.Safari", "com.openai.codex"]
+        removal.performActionForItem(at: 0)
+        XCTAssertEqual(Settings.coffeeBundleIDs, ["com.apple.Safari"])
+        try XCTUnwrap(row.applicationMenu().items[2].submenu).performActionForItem(at: 0)
+        XCTAssertTrue(Settings.coffeeBundleIDs.isEmpty)
+        XCTAssertEqual(row.applicationMenu().items.last?.title, "Add App…")
+    }
+
+    func testHidingAndReducedMotionCancelBothTimelines() {
+        let content = PopoverContentViewController()
+        _ = content.view
+        let row = content.coffeeView
+        let both = state(.minutes30, seconds: 1200, apps: ["com.openai.codex", "com.apple.finder", "com.apple.Notes"])
+        content.setPresentationActive(true)
+        content.setAnimationsEnabled(true)
+        row.present(both, pour: true)
+        XCTAssertTrue(row.isPouringForTest)
+        content.update(snapshot: .init(percent: 72, plugged: true), history: [], peak: 0, degraded: true)
+        XCTAssertTrue(row.isPouringForTest)
+        Settings.setModule(.coffee, visible: false)
+        XCTAssertFalse(row.hasScheduledWorkForTest)
+        Settings.setModule(.coffee, visible: true)
+        XCTAssertFalse(row.isPouringForTest)
+        XCTAssertTrue(row.hasScheduledWorkForTest)
+        content.setAnimationsEnabled(false)
+        row.present(both, pour: true)
+        XCTAssertFalse(row.hasScheduledWorkForTest)
+        XCTAssertEqual(row.descriptionForTest, "20:00")
+        content.setAnimationsEnabled(true)
+        content.setPresentationActive(false)
+        row.present(both, pour: true)
+        XCTAssertFalse(row.hasScheduledWorkForTest)
+    }
+
+    func testFailedPourStopsWaterMotionUntilRetrySucceeds() {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        row.setAnimationsEnabled(true)
+        row.present(state(.hour, seconds: 3600, failed: true), pour: true)
+        XCTAssertFalse(row.hasScheduledWorkForTest)
+        row.present(state(.hour, seconds: 3590))
+        XCTAssertTrue(row.hasScheduledWorkForTest)
+        XCTAssertFalse(row.isPouringForTest)
+        XCTAssertEqual(row.descriptionForTest, "59:50")
+    }
+
+    func testCoinKeepsOutgoingFaceWhileEachTurnIsQueued() throws {
+        let coin = CoffeeCoin()
+        let rotor = try XCTUnwrap(coin.layer.sublayers?.first as? CATransformLayer)
+        let codex = "com.openai.codex"
+        coin.show(codex, animated: false)
+        coin.show(codex, animated: true)
+        XCTAssertNil(rotor.animation(forKey: "flip"))
+        for id in ["com.apple.Music", "com.apple.Notes", "com.apple.finder", codex] {
+            coin.show(id, animated: true)
+            let turn = try XCTUnwrap(rotor.animation(forKey: "flip") as? CABasicAnimation)
+            XCTAssertGreaterThan(turn.beginTime, 0)
+            XCTAssertEqual(turn.fillMode, .backwards)
+            let start = try XCTUnwrap(turn.fromValue as? NSNumber)
+            let end = try XCTUnwrap(turn.toValue as? NSNumber)
+            XCTAssertEqual(end.doubleValue - start.doubleValue, .pi, accuracy: 0.001)
+            coin.stop()
+        }
+        XCTAssertNil(rotor.animation(forKey: "flip"))
+        XCTAssertEqual(coin.displayedID, codex)
+    }
+
+    func testCupWaterMovesIndependentlyAndSettlesBelowItsStartingLevel() {
+        func points(_ t: CGFloat) -> [CGPoint] {
+            var points: [CGPoint] = []
+            CoffeePour.frame(t).inCup.applyWithBlock { element in
+                if element.pointee.type == .moveToPoint { points.append(element.pointee.points[0]) }
+                if element.pointee.type == .addCurveToPoint { points.append(element.pointee.points[2]) }
+            }
+            return points
+        }
+        let start = points(0)
+        let mid = points(0.50)
+        let end = points(1)
+        XCTAssertEqual(start[0].y, start[1].y)
+        XCTAssertEqual(mid[1].y, 8.3, accuracy: 0.01)
+        XCTAssertGreaterThan(mid[0].y, mid[1].y + 10)
+        XCTAssertGreaterThan(end[0].y, start[0].y + 3)
+        XCTAssertEqual(end[0].y, end[1].y, accuracy: 0.001)
+        XCTAssertGreaterThan(abs(points(0.91)[0].y - end[0].y), 0.4)
+    }
+
+    func testStreamFollowsMovingLipAndEndsInsideTrough() {
+        XCTAssertEqual(CoffeePour.frame(0).streamWidth, 0)
+        XCTAssertEqual(CoffeePour.frame(1).streamWidth, 0)
+        XCTAssertTrue(CATransform3DIsIdentity(CoffeePour.frame(1).transform))
+        var width: CGFloat = 0
+        for sample in 0...100 {
+            let t = CGFloat(sample) / 100
+            let frame = CoffeePour.frame(t)
+            XCTAssertGreaterThanOrEqual(frame.liquid.boundingBoxOfPath.width, width - 0.001)
+            width = frame.liquid.boundingBoxOfPath.width
+            guard t >= 0.29 && t <= 0.69 else { continue }
+            let lip = CGPoint(x: 9.4, y: -3.6).applying(CATransform3DGetAffineTransform(frame.transform))
+            let box = frame.stream.boundingBoxOfPath
+            XCTAssertEqual(box.minX, CoffeePour.cupCenter.x + lip.x, accuracy: 0.001)
+            XCTAssertEqual(box.minY, CoffeePour.cupCenter.y + lip.y, accuracy: 0.001)
+            XCTAssertTrue(CoffeePour.trough.contains(frame.stream.currentPoint))
+            XCTAssertGreaterThan(frame.streamWidth, 0)
+        }
+        XCTAssertEqual(width, CoffeePour.trough.width)
+    }
+}

@@ -186,6 +186,12 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         content.setSystemBatteryIconToggleHandler(handler)
     }
 
+    @MainActor func startCoffee() {
+        let controller = CoffeeController()
+        content.coffeeView.bind(controller)
+        controller.start()
+    }
+
     func setSettingsHandler(_ handler: @escaping () -> Void) {
         settingsHandler = handler
     }

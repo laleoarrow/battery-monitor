@@ -39,9 +39,10 @@ class SettingsStoreContractTests(unittest.TestCase):
                 (.history, "Power History", "popover.module.history"),
                 (.runtime, "Battery Time Estimate", "popover.module.runtime"),
                 (.topProcesses, "Process Activity", "popover.module.topProcesses"),
+                (.coffee, "Keep Awake", "popover.module.coffee"),
             ]
             expect(
-                Settings.Module.allCases.map(\.rawValue) == ["flow", "ring", "lanes", "history", "runtime", "topProcesses"],
+                Settings.Module.allCases.map(\.rawValue) == ["flow", "ring", "lanes", "history", "runtime", "topProcesses", "coffee"],
                 "module order or raw values changed"
             )
             for (module, title, key) in expectedModules {

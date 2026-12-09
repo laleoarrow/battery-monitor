@@ -58,6 +58,13 @@ def color(value):
     return {"currentColor": "ink", "#0A84FF": "accent"}[value]
 
 
+def cg_path(element):
+    return [line.replace("NSBezierPath()", "CGMutablePath()")
+                  .replace("path.line(to:", "path.addLine(to:")
+                  .replace("path.curve(to:", "path.addCurve(to:")
+                  .replace("controlPoint1:", "control1:").replace("controlPoint2:", "control2:")
+                  .replace("path.close()", "path.closeSubpath()") for line in commands(element)]
+
 def gradient_commands(element, gradients, stroke):
     paint = element.get("stroke" if stroke else "fill")
     gradient = gradients[paint[5:-1]]
@@ -77,11 +84,7 @@ def gradient_commands(element, gradients, stroke):
         result = ["let path = CGMutablePath()",
                   f"path.addRoundedRect(in: CGRect({values}), cornerWidth: {radius}, cornerHeight: {radius})"]
     else:
-        result = [line.replace("NSBezierPath()", "CGMutablePath()")
-                  .replace("path.line(to:", "path.addLine(to:")
-                  .replace("path.curve(to:", "path.addCurve(to:")
-                  .replace("controlPoint1:", "control1:").replace("controlPoint2:", "control2:")
-                  .replace("path.close()", "path.closeSubpath()") for line in commands(element)]
+        result = cg_path(element)
     colors, locations = [], []
     solid_contrast = stroke or element.get("data-contrast") == "solid"
     for stop in gradient:
@@ -109,6 +112,11 @@ def emit_cases(lines, assets, names):
         lines.append(f"            case .{name}:")
         for element in svg:
             if element.tag.endswith(("}title", "}defs")):
+                continue
+            if layer := element.get("data-layer"):
+                ink = color(element.get("stroke"))
+                width = number(element.get("stroke-width"))
+                lines.append(f"                stroke({layer}, color: {ink}, width: {width} * contrastScale)")
                 continue
             lines.append("                do {")
             gradient_stroke = element.get("stroke", "").startswith("url(#")
@@ -156,7 +164,7 @@ lines = [
     "            let contrastScale: CGFloat = increasedContrast ? 1.2 : 1",
     "            switch module {",
 ]
-emit_cases(lines, ASSETS, ("flow", "ring", "lanes", "history", "runtime", "topProcesses"))
+emit_cases(lines, ASSETS, ("flow", "ring", "lanes", "history", "runtime", "topProcesses", "coffee"))
 lines.extend(["            }", "            return true", "        }", "        image.isTemplate = false", "        return image", "    }", ""])
 lines.extend([
     "    static func sidebarImage(for icon: SidebarIcon, side: CGFloat, ink: NSColor,",
@@ -205,6 +213,13 @@ lines.extend([
 ])
 emit_cases(lines, ROOT / "design/popover/power-icons-vector", ("adapter", "disconnected", "system", "battery", "charging", "clock"))
 lines.extend(["            }", "            return true", "        }", "        image.isTemplate = false", "        return image", "    }", ""])
+# Shared vector contours for the Settings icon and the articulated popover cup.
+for element in ET.parse(ASSETS / "coffee.svg").getroot():
+    if layer := element.get("data-layer"):
+        lines.append(f"    static let {layer}: CGPath = {{")
+        lines.extend("        " + command for command in cg_path(element))
+        lines.extend(["        return path", "    }()", ""])
+
 lines.extend('''    private static func drawGradient(_ path: CGPath, strokeWidth: CGFloat?,
                                      colors: [CGColor], locations: [CGFloat],
                                      start: CGPoint, end: CGPoint) {

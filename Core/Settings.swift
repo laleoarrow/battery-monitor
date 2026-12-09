@@ -90,7 +90,7 @@ enum Settings {
     }
 
     enum Module: String, CaseIterable {
-        case flow, ring, lanes, history, runtime, topProcesses
+        case flow, ring, lanes, history, runtime, topProcesses, coffee
 
         var title: String {
             switch self {
@@ -100,6 +100,7 @@ enum Settings {
             case .history: return "Power History"
             case .runtime: return "Battery Time Estimate"
             case .topProcesses: return "Process Activity"
+            case .coffee: return "Keep Awake"
             }
         }
 
@@ -149,6 +150,7 @@ enum Settings {
         case topProcessCount
         case topProcessesCompact
         case processWhitelist
+        case coffeeConfiguration
     }
 
     static let didChange = Notification.Name("WattsonSettingsDidChange")
@@ -170,6 +172,8 @@ enum Settings {
     private static let topProcessCountKey = "popover.topProcessCount"
     private static let topProcessesCompactKey = "popover.topProcessesCompact"
     private static let processWhitelistKey = "popover.processWhitelist"
+    private static let coffeeAutomaticKey = "coffee.automaticEnabled"
+    private static let coffeeBundleIDsKey = "coffee.bundleIDs"
 #if DEBUG
     private static var testDefaults: UserDefaults?
 #endif
@@ -401,6 +405,34 @@ enum Settings {
 
     static func isModuleVisible(_ module: Module) -> Bool {
         defaults.object(forKey: module.defaultsKey) as? Bool ?? true
+    }
+
+    static var coffeeAutomaticEnabled: Bool {
+        get { defaults.object(forKey: coffeeAutomaticKey) as? Bool ?? false }
+        set {
+            guard coffeeAutomaticEnabled != newValue else { return }
+            defaults.set(newValue, forKey: coffeeAutomaticKey)
+            postChange(.coffeeConfiguration)
+        }
+    }
+
+    /// An empty list means the user removed the last app.
+    static var coffeeBundleIDs: [String] {
+        get {
+            normalizedCoffeeBundleIDs(defaults.stringArray(forKey: coffeeBundleIDsKey) ?? ["com.openai.codex"])
+        }
+        set {
+            let ids = normalizedCoffeeBundleIDs(newValue)
+            guard ids != coffeeBundleIDs else { return }
+            defaults.set(ids, forKey: coffeeBundleIDsKey)
+            postChange(.coffeeConfiguration)
+        }
+    }
+
+    private static func normalizedCoffeeBundleIDs(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return ids.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
     /// Number of ranked processes shown in the independent energy module.

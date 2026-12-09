@@ -1669,9 +1669,9 @@ class SettingsWindowContractTests(unittest.TestCase):
                 .filter { $0.identifier?.rawValue.hasPrefix("settings.modules.row.") == true }
             let moduleIcons = descendants(ofType: NSImageView.self, in: modulePage)
                 .filter { $0.identifier?.rawValue.hasPrefix("settings.modules.icon.") == true }
-            require(moduleRows.count == 6, "one row per module including top energy processes")
-            require(moduleIcons.count == 6 && moduleIcons.allSatisfy { $0.image != nil },
-                "all six module symbols resolve to native images")
+            require(moduleRows.count == Settings.Module.allCases.count, "one row per module")
+            require(moduleIcons.count == Settings.Module.allCases.count && moduleIcons.allSatisfy { $0.image != nil },
+                "all module symbols resolve to native images")
             func moduleGeometryDescription() -> String {
                 "rows=\(moduleRows.map { $0.frame.width }) page=\(modulePage.bounds) "
                     + "scroll=\(moduleScroll.frame) clip=\(moduleScroll.contentView.frame) "
@@ -1696,10 +1696,10 @@ class SettingsWindowContractTests(unittest.TestCase):
             require(moduleRows.allSatisfy { approximately($0.frame.width, availableModuleWidth) },
                 "full-width module rows match the native viewport and two 20-point optical insets: "
                     + moduleGeometryDescription())
-            require(moduleRows.allSatisfy { approximately($0.frame.height, 72) }, "six compact module rows retain their existing geometry")
+            require(moduleRows.allSatisfy { approximately($0.frame.height, 72) }, "compact module rows retain their existing geometry")
             require(moduleScroll.documentView!.frame.height > moduleScroll.contentView.bounds.height
                 && moduleScroll.hasVerticalScroller && !moduleScroll.drawsBackground,
-                "six rows scroll within the compact window on a clear background")
+                "module rows scroll within the compact window on a clear background")
             require(topProcessCount.itemArray.map(\.tag) == Array(1...10)
                 && topProcessCount.selectedItem?.tag == 3 && topProcessCount.isEnabled,
                 "top process count defaults to three and offers one through ten")
@@ -1811,7 +1811,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             let modulePrimaryLabels = descendants(ofType: NSTextField.self, in: modulePage)
                 .filter { Settings.Module.allCases.map(\.title).contains($0.stringValue) }
             require(
-                modulePrimaryLabels.count == 6
+                modulePrimaryLabels.count == Settings.Module.allCases.count
                     && modulePrimaryLabels.allSatisfy {
                         approximately($0.font?.pointSize ?? -1, 13)
                     },
@@ -1831,7 +1831,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             }
             let flow = button(Settings.Module.flow.title, in: first)
             require(controller.sidebarNextKeyViewForTest === flow, "Tab enters first Modules switch")
-            let lastModuleHandle = view("settings.modules.reorder.topProcesses", in: first)
+            let lastModuleHandle = view("settings.modules.reorder.coffee", in: first)
             require(lastModuleHandle.nextKeyView === restoreModuleOrder
                 && restoreModuleOrder.nextKeyView === controller.sidebarForTest,
                 "Modules key loop reaches Restore Default Order before returning to navigation")
@@ -1887,7 +1887,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             require(!Settings.isModuleVisible(.history), "moving a hidden module keeps it disabled")
             require(moduleRows.allSatisfy {
                 originalModuleRows[$0.identifier!.rawValue] == ObjectIdentifier($0)
-            }, "reordering retains all six row instances")
+            }, "reordering retains all row instances")
             require(Settings.Module.allCases.allSatisfy {
                 originalModuleButtons[$0] == ObjectIdentifier(button($0.title, in: first))
             }, "reordering retains switches and their stable identities")
@@ -2028,7 +2028,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                 "moving above the first row is a no-op")
             flowHandle.keyDown(with: keyEvent(125))
             settleModuleOrder()
-            require(Settings.moduleOrder == [.ring, .flow, .lanes, .history, .runtime, .topProcesses]
+            require(Settings.moduleOrder == [.ring, .flow, .lanes, .history, .runtime, .topProcesses, .coffee]
                 && displayedModuleOrder() == Settings.moduleOrder && orderNotifications == 1,
                 "Down Arrow moves the focused module once and saves once")
             require(first?.firstResponder === flowHandle,
@@ -2042,7 +2042,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                 "first row does not advertise an unavailable Move Up action")
             require(Settings.Module.allCases.allSatisfy { Settings.isModuleVisible($0) },
                 "keyboard and accessibility order changes preserve all module switches")
-            let finalHandle = view("settings.modules.reorder.topProcesses", in: first)
+            let finalHandle = view("settings.modules.reorder.coffee", in: first)
             let ringMetrics = view("settings.modules.ring-metrics", in: first)
             require(finalHandle.accessibilityCustomActions()?.contains { $0.name == "Move Down" } == false,
                 "last row does not advertise an unavailable Move Down action")

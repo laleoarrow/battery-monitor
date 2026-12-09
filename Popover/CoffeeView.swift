@@ -1,0 +1,363 @@
+import AppKit
+import UniformTypeIdentifiers
+
+final class CoffeeView: PopoverSection {
+    static let preferredHeight: CGFloat = 54
+    private let well = CALayer()
+    private let cup = CoffeeCup()
+    private let track = CALayer()
+    private let liquid = CAGradientLayer()
+    private let level = CAShapeLayer()
+    private let stream = CAShapeLayer()
+    private let coin = CoffeeCoin()
+    private let title = NSTextField(labelWithString: "Keep Awake")
+    private let value = NSTextField(labelWithString: "")
+    private let disclosure = NSImageView()
+    private let cupButton = PopoverButton()
+    private let timeButton = PopoverButton()
+    private let appsButton = PopoverButton()
+    private let hover = FooterHoverFeedbackView()
+    private var controller: CoffeeController?
+    private var state = CoffeeState.idle
+    private var tint = PopoverStyle.blue
+    private var active = false
+    private var motion = false
+    private var rotation: Timer?
+
+    init() {
+        super.init(height: Self.preferredHeight)
+        well.frame = CGRect(x: 0, y: 13, width: 28, height: 28)
+        track.frame = CoffeePour.trough
+        for surface in [well, track] {
+            surface.cornerCurve = .continuous
+            surface.cornerRadius = 8
+            surface.masksToBounds = true
+            layer?.addSublayer(surface)
+        }
+        liquid.frame = track.bounds
+        liquid.startPoint = CGPoint(x: 0, y: 0.6)
+        liquid.endPoint = CGPoint(x: 1, y: 0.4)
+        liquid.locations = [0, 0.18, 0.52, 0.84, 1]
+        level.frame = track.bounds
+        liquid.mask = level
+        track.addSublayer(liquid)
+        stream.fillColor = nil
+        stream.lineCap = .round
+        stream.lineWidth = 0
+        layer?.addSublayer(stream)
+        layer?.addSublayer(cup.layer)
+        layer?.addSublayer(coin.layer)
+
+        title.font = .systemFont(ofSize: 12, weight: .medium)
+        title.frame = NSRect(x: track.frame.minX + 16, y: 19, width: 105, height: 16)
+        value.font = PopoverStyle.mono(12)
+        value.alignment = .right
+        value.frame = NSRect(x: track.frame.maxX - 139, y: 19, width: 115, height: 16)
+        disclosure.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        disclosure.contentTintColor = PopoverStyle.secondaryText
+        disclosure.frame = NSRect(x: track.frame.maxX - 18, y: 22, width: 10, height: 10)
+        for view in [title, value, disclosure] {
+            view.setAccessibilityElement(false)
+            addSubview(view)
+        }
+        for (button, frame, action) in [
+            (cupButton, well.frame, #selector(toggleManual)),
+            (timeButton, track.frame, #selector(showTimes)),
+            (appsButton, coin.layer.frame, #selector(showApps))
+        ] {
+            button.frame = frame.insetBy(dx: 0, dy: -3)
+            button.title = ""
+            button.isBordered = false
+            button.isTransparent = true
+            button.target = self
+            button.action = action
+            button.setAccessibilityElement(true)
+            addSubview(button)
+        }
+        hover.frame = bounds
+        addSubview(hover)
+        hover.setPresentationActive(false)
+        refreshAppearance()
+        render()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    deinit { rotation?.invalidate() }
+
+    func bind(_ controller: CoffeeController) {
+        self.controller = controller
+        controller.onChange = { [weak self, weak controller] in
+            guard let self, let controller else { return }
+            self.present(controller.state)
+        }
+        reloadConfiguration()
+        present(controller.state)
+    }
+
+    func reloadConfiguration() {
+        let previous = state
+        controller?.configure(enabled: Settings.coffeeAutomaticEnabled, bundleIDs: Settings.coffeeBundleIDs)
+        if active && previous == state { render() }
+    }
+
+    func present(_ newState: CoffeeState, pour: Bool = false) {
+        let refilling = state.manual != nil
+        let changedApps = state.matchedIDs != newState.matchedIDs
+        state = newState
+        guard active else { return }
+        CATransaction.begin()
+        defer { CATransaction.commit() }
+        if changedApps { stopRotation() }
+        if state.manual == nil || !state.isActive { stopPour() }
+        render()
+        if pour { playPour(refilling: refilling) }
+    }
+
+    private func playPour(refilling: Bool) {
+        if active && motion && state.isActive && state.manual != nil && cup.layer.animation(forKey: "transform") == nil {
+            CoffeePour.play(cup: cup, stream: stream, liquid: level, refilling: refilling)
+        }
+    }
+
+    func update(snapshot: PowerSnapshot) {
+        let color = snapshot.state == .mixedSupply ? PopoverStyle.blue : PopoverStyle.stateColor(snapshot.state)
+        if !tint.isEqual(color) {
+            tint = color
+            refreshAppearance()
+        }
+        if active && state.deadline != nil { updateTime() }
+    }
+
+    override func refreshAppearance() {
+        super.refreshAppearance()
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let contrast = PopoverStyle.isHighContrast(effectiveAppearance)
+            PopoverStyle.setWithoutAnimation {
+                self.well.backgroundColor = PopoverStyle.well.cgColor
+                self.track.backgroundColor = PopoverStyle.well.cgColor
+                self.liquid.colors = [0.32, 0.23, 0.17, 0.24, 0.39].map {
+                    self.tint.withAlphaComponent($0 * (contrast ? 0.6 : 1)).cgColor
+                }
+                self.stream.strokeColor = self.tint.cgColor
+                self.cup.refresh(tint: self.tint, contrast: contrast)
+                self.coin.refresh(tint: self.tint, matched: !self.state.matchedIDs.isEmpty,
+                                  dark: PopoverStyle.isDark(self.effectiveAppearance))
+            }
+            hover.setTintColor(tint)
+        }
+    }
+
+    private func render() {
+        let ready = state.availability == .ready
+        cupButton.isEnabled = ready
+        timeButton.isEnabled = ready
+        cupButton.toolTip = state.manual == nil ? "Keep awake for 30 minutes" : "Stop manual session"
+        cupButton.setAccessibilityLabel(cupButton.toolTip)
+        timeButton.toolTip = "Choose how long to keep this Mac awake"
+        appsButton.toolTip = "Manage automatic keep awake"
+        appsButton.setAccessibilityLabel(appsButton.toolTip)
+        appsButton.setAccessibilityValue(Settings.coffeeAutomaticEnabled ? "On" : "Off")
+        title.stringValue = state.isActive ? "Awake" : "Keep Awake"
+        title.textColor = ready ? PopoverStyle.primaryText : PopoverStyle.secondaryText
+        value.textColor = state.failed ? PopoverStyle.red :
+            (state.isActive ? PopoverStyle.primaryText : PopoverStyle.secondaryText)
+        disclosure.isHidden = !ready
+        hover.update(regions: [.init(rect: well.frame, enabled: ready, cornerRadius: 8),
+                               .init(rect: track.frame, enabled: ready, cornerRadius: 8),
+                               .init(rect: coin.layer.frame, enabled: true)])
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            PopoverStyle.setWithoutAnimation {
+                self.cup.layer.opacity = ready ? 1 : 0.56
+                self.refreshCup()
+                let matches = self.state.matchedIDs
+                self.coin.refresh(tint: self.tint, matched: !matches.isEmpty,
+                                  dark: PopoverStyle.isDark(self.effectiveAppearance))
+                if self.active, !matches.contains(self.coin.displayedID ?? "") {
+                    self.coin.show(matches.first ?? Settings.coffeeBundleIDs.first, animated: false)
+                }
+            }
+        }
+        updateTime()
+        scheduleRotation()
+    }
+
+    private func refreshCup() {
+        cup.setLevel(poured: state.isActive && state.manual != nil,
+                     animated: active && motion && state.availability == .ready && !state.failed)
+    }
+
+    private func updateTime() {
+        var fraction: CGFloat = 0
+        let description: String
+        switch state.availability {
+        case .locked: description = "Locked"
+        case .battery: description = "Connect power"
+        case .unknown: description = "Power unknown"
+        case .ready:
+            if state.failed {
+                description = "Failed · Retrying"
+            } else if let deadline = state.deadline, let duration = state.manual?.seconds {
+                let remaining = min(duration, max(0, deadline.timeIntervalSinceNow))
+                fraction = remaining / duration
+                let seconds = Int(ceil(remaining))
+                description = seconds >= 3600
+                    ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+                    : String(format: "%02d:%02d", seconds / 60, seconds % 60)
+            } else if state.isActive {
+                description = state.manual == .indefinite ? "Until Stopped" : "Automatic"
+                fraction = state.manual == nil ? 0 : 1
+            } else {
+                description = "30 min"
+            }
+        }
+        value.stringValue = description
+        timeButton.setAccessibilityLabel("\(title.stringValue), \(description). Choose duration")
+        let rect = CGRect(x: 0, y: 0, width: track.bounds.width * fraction, height: track.bounds.height)
+        PopoverStyle.setWithoutAnimation {
+            self.level.path = CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil)
+        }
+    }
+
+    func setPresentationActive(_ active: Bool) {
+        guard self.active != active else { return }
+        if active { controller?.recheck() }
+        self.active = active
+        hover.setPresentationActive(active)
+        if active { render() } else { stopPour(); stopRotation() }
+    }
+
+    func setAnimationsEnabled(_ enabled: Bool) {
+        motion = enabled
+        if enabled {
+            PopoverStyle.setWithoutAnimation { self.refreshCup() }
+            scheduleRotation()
+        } else {
+            stopPour()
+            stopRotation()
+        }
+    }
+
+    private func stopPour() {
+        cup.stop()
+        stream.removeAllAnimations()
+        level.removeAllAnimations()
+    }
+
+    private func stopRotation() {
+        rotation?.invalidate()
+        rotation = nil
+        coin.stop()
+    }
+
+    private func scheduleRotation() {
+        guard active, motion, state.matchedIDs.count > 1, rotation == nil else { return }
+        let timer = Timer(fire: Date(timeIntervalSinceNow: 4), interval: 4, repeats: true) { [weak self] _ in
+            guard let self, let id = self.coin.displayedID,
+                  let index = self.state.matchedIDs.firstIndex(of: id) else { return }
+            let ids = self.state.matchedIDs
+            PopoverStyle.setWithoutAnimation { self.coin.show(ids[(index + 1) % ids.count], animated: true) }
+        }
+        rotation = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    @objc private func toggleManual() {
+        if state.manual == nil { start(.minutes30) } else { controller?.stopManual() }
+    }
+
+    private func start(_ duration: CoffeeDuration) {
+        let refilling = state.manual != nil
+        CATransaction.begin()
+        controller?.startManual(duration)
+        playPour(refilling: refilling)
+        CATransaction.commit()
+    }
+
+    @objc private func showTimes() {
+        durationMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: timeButton)
+    }
+
+    func durationMenu() -> NSMenu {
+        let menu = NSMenu()
+        for (index, duration) in CoffeeDuration.allCases.enumerated() {
+            let item = menu.addItem(withTitle: duration.title, action: #selector(chooseDuration(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            if state.manual == duration { item.state = .on }
+        }
+        if state.manual != nil {
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Stop Manual Session", action: #selector(stopManual), keyEquivalent: "").target = self
+        }
+        return menu
+    }
+
+    @objc private func stopManual() { controller?.stopManual() }
+
+    @objc private func chooseDuration(_ sender: NSMenuItem) { start(CoffeeDuration.allCases[sender.tag]) }
+
+    @objc private func showApps() {
+        applicationMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: appsButton)
+    }
+
+    func applicationMenu() -> NSMenu {
+        let menu = NSMenu()
+        let toggle = menu.addItem(withTitle: "Keep Awake While Apps Run", action: #selector(toggleAuto), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = Settings.coffeeAutomaticEnabled ? .on : .off
+        menu.addItem(.separator())
+        for id in Settings.coffeeBundleIDs {
+            let app = CoffeeApp(id: id, dark: PopoverStyle.isDark(effectiveAppearance))
+            let item = menu.addItem(withTitle: app.name, action: nil, keyEquivalent: "")
+            item.toolTip = id
+            item.image = app.image
+            item.image?.size = NSSize(width: 18, height: 18)
+            item.state = state.matchedIDs.contains(id) ? .on : .off
+            let actions = NSMenu()
+            let remove = actions.addItem(withTitle: "Remove \(app.name)", action: #selector(removeApp(_:)), keyEquivalent: "")
+            remove.target = self
+            remove.representedObject = id
+            item.submenu = actions
+        }
+        menu.addItem(withTitle: "Add App…", action: #selector(addApp), keyEquivalent: "").target = self
+        return menu
+    }
+
+    @objc private func toggleAuto() { Settings.coffeeAutomaticEnabled.toggle() }
+
+    @objc private func removeApp(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        Settings.coffeeBundleIDs.removeAll { $0 == id }
+    }
+
+    @objc private func addApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        NSApp.activate(ignoringOtherApps: true)
+        panel.begin { result in
+            guard result == .OK else { return }
+            Settings.coffeeBundleIDs += panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
+        }
+    }
+
+#if DEBUG
+    var hasScheduledWorkForTest: Bool { rotation != nil || isPouringForTest || cup.water.animationKeys()?.isEmpty == false }
+    var isPouringForTest: Bool { cup.layer.animation(forKey: "transform") != nil }
+    var displayedIDForTest: String? { coin.displayedID }
+    var descriptionForTest: String { value.stringValue }
+#endif
+}
+
+private extension CoffeeDuration {
+    var title: String {
+        switch self {
+        case .minutes30: return "30 Minutes"
+        case .hour: return "1 Hour"
+        case .twoHours: return "2 Hours"
+        case .indefinite: return "Until Stopped"
+        }
+    }
+}

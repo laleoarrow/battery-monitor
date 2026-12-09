@@ -1,0 +1,177 @@
+import AppKit
+import IOKit.ps
+
+@MainActor
+final class CoffeeController: NSObject {
+    var onChange: (() -> Void)?
+    var state: CoffeeState { engine.state }
+
+    private let engine = CoffeeEngine()
+    private var started = false
+    private var sessionBlockedUntil: TimeInterval = 0
+    private var watchedIDs: [String] = []
+    private var applications: NSKeyValueObservation?
+    private var powerSource: CFRunLoopSource?
+    private var heartbeat: Timer?
+    private var expiry: Timer?
+    private static let didLock = Notification.Name("com.apple.screenIsLocked")
+    private static let didUnlock = Notification.Name("com.apple.screenIsUnlocked")
+
+    deinit {
+        heartbeat?.invalidate()
+        expiry?.invalidate()
+        if let powerSource { CFRunLoopSourceInvalidate(powerSource) }
+    }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [
+            NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+            NSWorkspace.didWakeNotification
+        ] {
+            workspace.addObserver(self, selector: #selector(handle(_:)), name: name, object: nil)
+        }
+        for name in [Self.didLock, Self.didUnlock] {
+            DistributedNotificationCenter.default().addObserver(
+                self, selector: #selector(handle(_:)), name: name, object: nil, suspensionBehavior: .deliverImmediately
+            )
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handle(_:)), name: NSApplication.willTerminateNotification, object: nil
+        )
+        powerSource = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            let controller = Unmanaged<CoffeeController>.fromOpaque(context).takeUnretainedValue()
+            MainActor.assumeIsolated { controller.refresh() }
+        }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue()
+        if let powerSource { CFRunLoopAddSource(CFRunLoopGetMain(), powerSource, .commonModes) }
+        observeApplications()
+        refresh()
+    }
+
+    func stop() {
+        guard started else { return }
+        started = false
+        sessionBlockedUntil = 0
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        DistributedNotificationCenter.default().removeObserver(self)
+        NotificationCenter.default.removeObserver(self)
+        applications = nil
+        if let powerSource { CFRunLoopSourceInvalidate(powerSource) }
+        powerSource = nil
+        heartbeat?.invalidate()
+        heartbeat = nil
+        expiry?.invalidate()
+        expiry = nil
+        engine.update(.refresh, availability: .unknown, matchedIDs: [], now: Date())
+        onChange?()
+    }
+
+    func configure(enabled: Bool, bundleIDs: [String]) {
+        watchedIDs = enabled ? bundleIDs : []
+        observeApplications()
+        refresh()
+    }
+
+    // Accessory apps can change the running list without a workspace launch or quit notification.
+    private func observeApplications() {
+        guard started, !watchedIDs.isEmpty else {
+            applications = nil
+            return
+        }
+        guard applications == nil else { return }
+        applications = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.refresh() }
+        }
+    }
+
+    func recheck() { refresh() }
+    func startManual(_ duration: CoffeeDuration) { refresh(.start(duration)) }
+    func stopManual() { refresh(.stopManual) }
+
+    @objc private func handle(_ notification: Notification) {
+        switch notification.name {
+        case NSApplication.willTerminateNotification:
+            stop()
+            return
+        // A queued app notification can precede the session dictionary update.
+        // Bound this veto so a lost unlock notification cannot disable future checks.
+        case Self.didLock, NSWorkspace.sessionDidResignActiveNotification:
+            sessionBlockedUntil = ProcessInfo.processInfo.systemUptime + 2
+        case Self.didUnlock, NSWorkspace.sessionDidBecomeActiveNotification:
+            sessionBlockedUntil = 0
+        case NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification:
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let id = app.bundleIdentifier,
+                  watchedIDs.contains(where: { $0.caseInsensitiveCompare(id) == .orderedSame }) else { return }
+        default:
+            break
+        }
+        refresh(notification.name == NSWorkspace.didWakeNotification ? .heartbeat : .refresh)
+    }
+
+    private func refresh(_ event: CoffeeEngine.Event = .refresh) {
+        guard started else { return }
+        let previous = state
+        let matches = watchedIDs.isEmpty ? [] : Self.matches(watchedIDs)
+        let availability: CoffeeAvailability = ProcessInfo.processInfo.systemUptime < sessionBlockedUntil
+            ? .locked : Self.availability()
+        engine.update(event, availability: availability, matchedIDs: matches, now: Date())
+        // Coalesce periodic recovery and user activity. No clock runs when both sources are off.
+        let interval: TimeInterval = state.isActive || state.failed ? 10 : (watchedIDs.isEmpty ? 0 : 30)
+        if interval != (heartbeat?.timeInterval ?? 0) {
+            heartbeat?.invalidate()
+            heartbeat = nil
+            if interval > 0 {
+                let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refresh(.heartbeat) }
+                }
+                heartbeat = timer
+                RunLoop.main.add(timer, forMode: .common)
+            }
+        }
+        if state.deadline != previous.deadline {
+            expiry?.invalidate()
+            expiry = nil
+            if let deadline = state.deadline {
+                let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refresh() }
+                }
+                expiry = timer
+                RunLoop.main.add(timer, forMode: .common)
+            }
+        }
+        if state != previous { onChange?() }
+    }
+
+    private static func matches(_ ids: [String]) -> [String] {
+        let running = NSWorkspace.shared.runningApplications.compactMap { app -> String? in
+            guard !app.isTerminated, app.activationPolicy != .prohibited,
+                  app.bundleURL?.pathExtension == "app" else { return nil }
+            return app.bundleIdentifier
+        }
+        return matchingIDs(ids, running: running)
+    }
+
+    nonisolated static func matchingIDs(_ ids: [String], running: [String]) -> [String] {
+        let running = Set(running.map { $0.lowercased() })
+        return ids.filter { running.contains($0.lowercased()) }
+    }
+
+    private static func availability() -> CoffeeAvailability {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              session["kCGSSessionOnConsoleKey"] as? Bool == true,
+              session["CGSSessionScreenIsLocked"] as? Bool != true else { return .locked }
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let type = IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String?
+        else { return .unknown }
+        switch type {
+        case kIOPSACPowerValue: return .ready
+        case kIOPSBatteryPowerValue: return .battery
+        default: return .unknown
+        }
+    }
+}

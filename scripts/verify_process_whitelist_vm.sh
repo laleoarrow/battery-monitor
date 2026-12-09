@@ -21,6 +21,16 @@ SHARE_DIR="$RUN_DIR/share"
 mkdir -p "$SHARE_DIR/results"
 if [[ "${WATTSON_SCROLLBAR_ONLY:-0}" == 1 ]]; then touch "$SHARE_DIR/scrollbar-only"; fi
 if [[ "${WATTSON_SETTINGS_ONLY:-0}" == 1 ]]; then touch "$SHARE_DIR/settings-only"; fi
+if [[ "${WATTSON_COFFEE_ONLY:-0}" == 1 ]]; then
+    command -v ffmpeg >/dev/null
+    mkdir "$SHARE_DIR/coffee-frames"
+    # Only the two real app icons enter the disposable test bundle.
+    CODEX_CONTENTS=/Applications/ChatGPT.app/Contents
+    [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$CODEX_CONTENTS/Info.plist")" == com.openai.codex ]]
+    (cd "$CODEX_CONTENTS/Resources" && \
+        /usr/bin/shasum -a 256 icon-codex-{light,dark-color}.png > "$SHARE_DIR/results/codex-artwork.sha256" && \
+        /bin/cp icon-codex-{light,dark-color}.png "$SHARE_DIR/")
+fi
 OWNED_VM=0
 VM_RUNNER_PID=''
 return_status() { return "$1"; }
@@ -71,6 +81,8 @@ wattson_run_timeout 10 "$TART_BIN" list --format json > "$OUTPUT_DIR/vms-before.
     tests/interaction/main.swift tests/visual/capture_top_processes.swift \
     tests/visual/capture_battery_time_indicator.swift \
     tests/visual/capture_scrollbar.swift \
+    scripts/verify_coffee.sh tests/visual/capture_coffee.swift \
+    scripts/verify_animation_stress.sh tests/animation_stress/main.swift \
     tests/visual/capture_glass_shadow.c tests/visual/capture_glass_shadow.h
 /usr/bin/shasum -a 256 "$SHARE_DIR/source.tar.gz" > "$OUTPUT_DIR/source-archive.sha256"
 /bin/cp "$VM_HELPER" "$SHARE_DIR/ui_vm.py"
@@ -90,6 +102,16 @@ xcrun swift --version >> "$SHARE/results/system.txt"
 xcrun --show-sdk-version >> "$SHARE/results/system.txt"
 mkdir -p "$RUN_DIR/source"
 /usr/bin/tar -xzf "$SHARE/source.tar.gz" -C "$RUN_DIR/source"
+if [[ -d "$SHARE/coffee-frames" ]]; then
+    # Exercise the status item before creating the capture windows. Preserve
+    # its failure status while still collecting independent renderer evidence.
+    interaction_status=0
+    WATTSON_TEST_SETTINGS_SHORTCUTS_CLIPBOARD=1 wattson_run_script "$RUN_DIR/source/scripts/verify_interaction.sh" > "$SHARE/results/interaction.log" 2>&1 || interaction_status=$?
+    WATTSON_RUN_GUI_TESTS=1 wattson_run_script "$RUN_DIR/source/scripts/verify_coffee.sh" \
+        "$SHARE/results/coffee" "$SHARE/coffee-frames" > "$SHARE/results/coffee.log" 2>&1
+    wattson_run_script "$RUN_DIR/source/scripts/verify_animation_stress.sh" > "$SHARE/results/stress.log" 2>&1
+    exit "$interaction_status"
+fi
 if [[ ! -f "$SHARE/scrollbar-only" ]]; then
     if [[ -f "$SHARE/settings-only" ]]; then
         WATTSON_RUN_GUI_TESTS=1 wattson_run_script "$RUN_DIR/source/scripts/verify_top_processes.sh" --settings-only "$SHARE/results/captures" > "$SHARE/results/capture.log" 2>&1
@@ -136,6 +158,15 @@ GUEST_STATUS=0
 wait "$_WATTSON_RUNNER_PID" || GUEST_STATUS=$?
 _WATTSON_RUNNER_PID=''
 AUDIT_STATUS=0
+if [[ -s "$SHARE_DIR/results/coffee/evidence.json" ]]; then
+    wattson_run_timeout 90 ffmpeg -nostdin -loglevel error -framerate 30 \
+        -i "$SHARE_DIR/coffee-frames/%04d.png" -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' \
+        -c:v libx264 -crf 13 -pix_fmt yuv420p -movflags +faststart \
+        "$SHARE_DIR/results/coffee/Wattson-Coffee.mp4" || AUDIT_STATUS=1
+    wattson_run_timeout 45 ffmpeg -nostdin -loglevel error -framerate 60 \
+        -i "$SHARE_DIR/coffee-frames/detail/%04d.png" -c:v libx264 -crf 12 -pix_fmt yuv420p \
+        -movflags +faststart "$SHARE_DIR/results/coffee/Wattson-Coffee-Pour.mp4" || AUDIT_STATUS=1
+fi
 wattson_run_timeout 60 "$TART_BIN" exec "$VM_NAME" /usr/bin/python3 \
     '/Volumes/My Shared Files/task/ui_vm.py' audit \
     > "$OUTPUT_DIR/guest-audit.log" 2> "$OUTPUT_DIR/guest-audit.err" || AUDIT_STATUS=$?

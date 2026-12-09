@@ -54,6 +54,18 @@ where it is going, and how the picture has changed over the last two minutes.
 - No account, analytics, personal telemetry, or external data upload. Optional
   update checks contact only GitHub Releases.
 
+## Keep Awake
+
+Click the cup to keep the display and Mac awake for 30 minutes. Click again
+to stop the timer, or use the time bar to restart it for 30 minutes, one hour,
+two hours, or until stopped. Click the app icon to enable automatic wakefulness
+and add or remove apps. Codex is preselected. Minimized apps still count.
+
+Both modes require external power and an unlocked desktop. Locking the screen
+or losing external power ends the manual session. Automatic mode resumes when
+eligible apps are still running. Closing the popover or hiding the row leaves
+both modes in effect. Quitting Wattson releases its power assertions.
+
 ## Releases
 
 See [GitHub Releases](https://github.com/laleoarrow/battery-monitor/releases)
