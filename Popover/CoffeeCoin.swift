@@ -6,7 +6,8 @@ struct CoffeeApp {
     let image: NSImage?
 
     init(id: String, dark: Bool) {
-        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        let url = NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL
+            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
         // The unified ChatGPT bundle still identifies as Codex. Its Finder
         // icon is the ChatGPT knot, but it ships both native Codex renditions.
         if id.lowercased() == "com.openai.codex" {
@@ -43,6 +44,7 @@ final class CoffeeCoin {
     private var front = 0
     private var dark = false
     private(set) var displayedID: String?
+    private(set) var isPlaceholder = false
 
     init() {
         layer.frame = CGRect(x: PopoverStyle.contentWidth - 28, y: 13, width: 28, height: 28)
@@ -95,10 +97,12 @@ final class CoffeeCoin {
     }
 
     func show(_ id: String?, animated: Bool) {
-        guard id != displayedID || icons[front].contents == nil else { return }
+        // Launch Services may only know the icon after the app first launches.
+        guard id != displayedID || icons[front].contents == nil || (isPlaceholder && id != nil && !animated) else { return }
         displayedID = id
-        let image = id.flatMap { CoffeeApp(id: $0, dark: dark).image }
-            ?? NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil)
+        let artwork = id.flatMap { CoffeeApp(id: $0, dark: dark).image }
+        isPlaceholder = artwork == nil
+        let image = artwork ?? NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil)
         var rect = CGRect(x: 0, y: 0, width: 48, height: 48)
         if animated { front = 1 - front }
         icons[front].contents = image?.cgImage(forProposedRect: &rect, context: nil, hints: nil)

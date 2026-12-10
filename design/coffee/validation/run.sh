@@ -22,6 +22,8 @@ wattson_run_timeout 300 xcrun swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)
     -framework AppKit -framework CoreGraphics -framework IOKit -o "$work/probe"
 for name in WattsonProbe CoffeeFixture; do
     app="$work/$name.app"
+    # The registered main application must match even with an uppercase extension.
+    if [[ "$name" == CoffeeFixture ]]; then app="$work/CoffeeFixture.APP"; fi
     bundle="$id.$name"
     wattson_cleanup_add_app "$app"
     wattson_cleanup_add_executable "$app/Contents/MacOS/$name"
@@ -44,4 +46,4 @@ EOF
 done
 wattson_run_timeout 60 /usr/bin/env -u CFFIXED_USER_HOME /usr/bin/python3 "$here/verify.py" \
     "$work/WattsonProbe.app/Contents/MacOS/WattsonProbe" \
-    "$work/CoffeeFixture.app/Contents/MacOS/CoffeeFixture" "$id.CoffeeFixture"
+    "$work/CoffeeFixture.APP/Contents/MacOS/CoffeeFixture" "$id.CoffeeFixture"

@@ -67,7 +67,7 @@ final class CoffeeController: NSObject {
         heartbeat = nil
         expiry?.invalidate()
         expiry = nil
-        engine.update(.refresh, availability: .unknown, matchedIDs: [], now: Date())
+        engine.update(.refresh, availability: .unknown, matchedIDs: [], now: CoffeeClock.now)
         onChange?()
     }
 
@@ -105,6 +105,10 @@ final class CoffeeController: NSObject {
             sessionBlockedUntil = ProcessInfo.processInfo.systemUptime + 2
         case Self.didUnlock, NSWorkspace.sessionDidBecomeActiveNotification:
             sessionBlockedUntil = 0
+        case NSWorkspace.didWakeNotification:
+            // A relative run-loop timer may have paused while the deadline advanced.
+            expiry?.invalidate()
+            expiry = nil
         case NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification:
             guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                   let id = app.bundleIdentifier,
@@ -121,7 +125,8 @@ final class CoffeeController: NSObject {
         let matches = watchedIDs.isEmpty ? [] : Self.matches(watchedIDs)
         let availability: CoffeeAvailability = ProcessInfo.processInfo.systemUptime < sessionBlockedUntil
             ? .locked : Self.availability()
-        engine.update(event, availability: availability, matchedIDs: matches, now: Date(), alwaysOnPower: alwaysOnPower)
+        engine.update(event, availability: availability, matchedIDs: matches,
+                      now: CoffeeClock.now, alwaysOnPower: alwaysOnPower)
         // Coalesce periodic recovery and user activity. No clock runs when both sources are off.
         let interval: TimeInterval = state.isActive || state.failed ? 10 : (watchedIDs.isEmpty && !alwaysOnPower ? 0 : 30)
         if interval != (heartbeat?.timeInterval ?? 0) {
@@ -138,24 +143,30 @@ final class CoffeeController: NSObject {
         if state.deadline != previous.deadline {
             expiry?.invalidate()
             expiry = nil
-            if let deadline = state.deadline {
-                let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.refresh() }
+        }
+        if let deadline = state.deadline, expiry == nil {
+            let timer = Timer(timeInterval: max(0, deadline - CoffeeClock.now), repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.expiry = nil
+                    self?.refresh()
                 }
-                expiry = timer
-                RunLoop.main.add(timer, forMode: .common)
             }
+            expiry = timer
+            RunLoop.main.add(timer, forMode: .common)
         }
         if state != previous { onChange?() }
     }
 
     private static func matches(_ ids: [String]) -> [String] {
         let running = NSWorkspace.shared.runningApplications.compactMap { app -> String? in
-            guard !app.isTerminated, app.activationPolicy != .prohibited,
-                  app.bundleURL?.pathExtension == "app" else { return nil }
+            guard !app.isTerminated, isApplication(app.bundleURL, policy: app.activationPolicy) else { return nil }
             return app.bundleIdentifier
         }
         return matchingIDs(ids, running: running)
+    }
+
+    nonisolated static func isApplication(_ url: URL?, policy: NSApplication.ActivationPolicy) -> Bool {
+        policy != .prohibited && url?.pathExtension.caseInsensitiveCompare("app") == .orderedSame
     }
 
     nonisolated static func matchingIDs(_ ids: [String], running: [String]) -> [String] {

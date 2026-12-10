@@ -100,9 +100,9 @@ private final class MemoryDefaults: UserDefaults {
             return image
         }
         func state(_ availability: CoffeeAvailability = .ready, manual: CoffeeDuration? = nil,
-                   seconds: Double? = nil, matches: [String] = [], failed: Bool = false) -> CoffeeState {
+                   seconds: TimeInterval? = nil, matches: [String] = [], failed: Bool = false) -> CoffeeState {
             CoffeeState(availability: availability, manual: manual,
-                        deadline: seconds.map { Date().addingTimeInterval($0) }, matchedIDs: matches,
+                        deadline: seconds.map { CoffeeClock.now + $0 }, matchedIDs: matches,
                         isActive: !failed && availability == .ready && (manual != nil || !matches.isEmpty), failed: failed)
         }
         func show(_ snapshot: PowerSnapshot, _ coffee: CoffeeState) {
@@ -154,12 +154,19 @@ private final class MemoryDefaults: UserDefaults {
                           width: (rowFrame.width + 20) * scale, height: (rowFrame.height + 8) * scale).integral
         // Pause only the row's local CA clock for the detail movie. Every
         // sample is a fresh WindowServer image, never an interpolated frame.
-        func recordDetail(_ bounds: CGRect) async throws -> [String: Any] {
+        func recordDetail(_ bounds: CGRect, refill: Bool) async throws -> [String: Any] {
             guard let layer = row.layer else { throw Self.failure("Missing coffee layer") }
-            let directory = frames.appendingPathComponent("detail")
+            let directory = frames.appendingPathComponent(refill ? "refill" : "detail")
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let matches = [ids[0]]
-            row.present(state(matches: matches))
+            let duration: CoffeeDuration = refill ? .hour : .minutes30
+            let total = duration.seconds!
+            // Start with the cup at rest for this fixture, independent of the previous movie.
+            row.setAnimationsEnabled(false)
+            row.present(refill ? state(manual: .minutes30, seconds: 900, matches: matches) : state(matches: matches))
+            row.setAnimationsEnabled(true)
+            let initial = row.descriptionForTest
+            try require(!refill || initial == "15:00", "Expected a half-full 30-minute session")
             try await pause(0.1)
             let start = CACurrentMediaTime()
             var origin = layer.convertTime(start, from: nil)
@@ -173,11 +180,13 @@ private final class MemoryDefaults: UserDefaults {
                     // The production renderer converts a delayed wave's start
                     // into local time. Install it at normal speed before seeking.
                     PopoverStyle.setAnimationSpeed(layer, multiplier: 1)
-                    row.present(state(manual: .minutes30, seconds: 1800, matches: matches), pour: true)
+                    row.present(state(manual: duration, seconds: total, matches: matches), pour: true)
+                    try require(row.isPouringForTest && row.descriptionForTest == (refill ? "1:00:00" : "30:00"),
+                                "Duration change did not start the expected pour")
                     PopoverStyle.setAnimationSpeed(layer, multiplier: 0)
                     origin = layer.timeOffset - time
                 } else if index > 30 && index.isMultiple(of: 60) {
-                    row.present(state(manual: .minutes30, seconds: 1800 - (time - 0.5), matches: matches))
+                    row.present(state(manual: duration, seconds: total - (time - 0.5), matches: matches))
                 }
                 CATransaction.flush()
                 try await pause(0.055)
@@ -186,10 +195,14 @@ private final class MemoryDefaults: UserDefaults {
                     let image = try capture(bounds)
                     let filename = String(format: "%04d.png", index)
                     try Self.save(image, to: directory.appendingPathComponent(filename))
-                    if index.isMultiple(of: 6) { try Self.save(image, to: output.appendingPathComponent("pour-" + filename)) }
+                    if index.isMultiple(of: 6) || (refill && (29...31).contains(index)) {
+                        let prefix = refill ? "refill-" : "pour-"
+                        try Self.save(image, to: output.appendingPathComponent(prefix + filename))
+                    }
                 }
             }
             return ["method": "WindowServer samples at 1/60 s steps of the paused production row layer, with a matching fixture countdown. Not real-time FPS.",
+                    "initialReadout": initial, "requestedSeconds": total, "selectionFrame": 30,
                     "movieFPS": 60, "sourceFrameCount": timestamps.count, "wallClockSeconds": timestamps]
         }
         func recordPanel() async throws -> [String: Any] {
@@ -269,8 +282,9 @@ private final class MemoryDefaults: UserDefaults {
         }
         let detailBounds = CGRect(x: region.minX + crop.minX / scale, y: region.minY + crop.minY / scale,
                                   width: crop.width / scale, height: crop.height / scale)
-        let detail = try await recordDetail(detailBounds)
+        let detail = try await recordDetail(detailBounds, refill: false)
         let full = try await recordPanel()
+        let refill = try await recordDetail(detailBounds, refill: true)
         row.present(state(manual: .twoHours, seconds: 7200, matches: ids), pour: true)
         try await pause(0.15)
         Settings.setModule(.coffee, visible: false)
@@ -291,7 +305,7 @@ private final class MemoryDefaults: UserDefaults {
         let elapsed = after.time - before.time
         let evidence: [String: Any] = [
             "method": "WindowServer composite of production GlassPopoverPanel and PopoverContentViewController. Fixture power and app matches, verified Codex artwork and guest system app icons. Real-time panel, stepped close-up.",
-            "panel": full, "detail": detail, "scale": scale,
+            "panel": full, "detail": detail, "refill": refill, "scale": scale,
             "rowCrop": NSStringFromRect(crop), "matrix": matrix.map { $0.0 }, "additional": variations.map { $0.0 },
             "hidden": ["seconds": elapsed, "processCPUPercent": (after.cpu - before.cpu) / elapsed * 100,
                        "rssBytesBefore": before.rss, "rssBytesAfter": after.rss,

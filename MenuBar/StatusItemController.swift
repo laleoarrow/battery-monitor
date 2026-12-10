@@ -291,7 +291,6 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         button.target = self
         button.action = #selector(handleClick)
         button.sendAction(on: [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp])
-        button.toolTip = "Wattson — click for power flow; right-click to toggle Low Power Mode"
 
         popover.onVisibilityChange { [weak self] shown in
             shown ? self?.startDisplayClock() : self?.stopDisplayClock()
@@ -327,7 +326,7 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             case .menuBarPercentage, .menuBarIconStyle:
                 self?.refreshStatusItem()
             case .coffeeConfiguration:
-                break
+                if self?.hasUsableSnapshot == false { self?.refreshStatusItem() }
             case .module(.topProcesses):
                 self?.refreshTopProcessesMonitoring()
             case .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .checkForUpdatesOnLaunch, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .inAppLogoStyle, .dockIconStyle, .scrollbarStyle:
@@ -534,6 +533,10 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
                 pressed = false
                 guard hasUsableSnapshot else {
                     refreshStatusItem()
+                    if let menu = popover.startupCoffeeMenu() {
+                        let y = button.isFlipped ? button.bounds.maxY : button.bounds.minY
+                        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: y), in: button)
+                    }
                     continue
                 }
                 let opening = !popover.isOpen
@@ -801,12 +804,18 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             button.imagePosition = .noImage
             button.title = "—"
             button.alphaValue = 0.45
+            button.toolTip = Settings.coffeeAutomaticMode == .off
+                ? "Wattson — waiting for battery readings"
+                : "Wattson — waiting for battery readings. Click to manage Keep Awake."
             if renderedStatusButtonPresentation?.accessibilityLabel != nil {
                 button.setAccessibilityLabel(nil)
             }
             renderedStatusIconKey = nil
             renderedStatusButtonPresentation = nil
             return
+        }
+        if renderedStatusButtonPresentation == nil {
+            button.toolTip = "Wattson — click for power flow; right-click to toggle Low Power Mode"
         }
         let mode = EnergyModeController.current
         let iconStyle = Settings.menuBarIconStyle

@@ -192,6 +192,17 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         controller.start()
     }
 
+    /// Automatic assertions can be live before the first usable battery sample.
+    func startupCoffeeMenu() -> NSMenu? {
+        guard latestPresentation == nil, Settings.coffeeAutomaticMode != .off else { return nil }
+        let state = content.coffeeView.state
+        let status = state.failed ? "Failed · Retrying" : (state.isActive ? "Active" : "Inactive")
+        let menu = content.coffeeView.applicationMenu()
+        menu.insertItem(.separator(), at: 0)
+        menu.insertItem(withTitle: "Keep Awake · \(status)", action: nil, keyEquivalent: "", at: 0).isEnabled = false
+        return menu
+    }
+
     func setSettingsHandler(_ handler: @escaping () -> Void) {
         settingsHandler = handler
     }

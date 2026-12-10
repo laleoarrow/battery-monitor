@@ -163,9 +163,13 @@ if [[ -s "$SHARE_DIR/results/coffee/evidence.json" ]]; then
         -i "$SHARE_DIR/coffee-frames/%04d.png" -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' \
         -c:v libx264 -crf 13 -pix_fmt yuv420p -movflags +faststart \
         "$SHARE_DIR/results/coffee/Wattson-Coffee.mp4" || AUDIT_STATUS=1
-    wattson_run_timeout 45 ffmpeg -nostdin -loglevel error -framerate 60 \
-        -i "$SHARE_DIR/coffee-frames/detail/%04d.png" -c:v libx264 -crf 12 -pix_fmt yuv420p \
-        -movflags +faststart "$SHARE_DIR/results/coffee/Wattson-Coffee-Pour.mp4" || AUDIT_STATUS=1
+    for scene in detail refill; do
+        title=Pour
+        if [[ "$scene" == refill ]]; then title=Refill; fi
+        wattson_run_timeout 45 ffmpeg -nostdin -loglevel error -framerate 60 \
+            -i "$SHARE_DIR/coffee-frames/$scene/%04d.png" -c:v libx264 -crf 12 -pix_fmt yuv420p \
+            -movflags +faststart "$SHARE_DIR/results/coffee/Wattson-Coffee-$title.mp4" || AUDIT_STATUS=1
+    done
 fi
 wattson_run_timeout 60 "$TART_BIN" exec "$VM_NAME" /usr/bin/python3 \
     '/Volumes/My Shared Files/task/ui_vm.py' audit \

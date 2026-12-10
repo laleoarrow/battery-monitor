@@ -18,7 +18,7 @@ final class CoffeeView: PopoverSection {
     private let appsButton = PopoverButton()
     private let hover = FooterHoverFeedbackView()
     private var controller: CoffeeController?
-    private var state = CoffeeState.idle
+    private(set) var state = CoffeeState.idle
     private var tint = PopoverStyle.blue
     private var active = false
     private var motion = false
@@ -104,7 +104,7 @@ final class CoffeeView: PopoverSection {
     }
 
     func present(_ newState: CoffeeState, pour: Bool = false) {
-        let refilling = state.manual != nil
+        let initialWidth = pour ? filledWidth : 0
         let changedApps = state.matchedIDs != newState.matchedIDs
         state = newState
         guard active else { return }
@@ -113,12 +113,16 @@ final class CoffeeView: PopoverSection {
         if changedApps { stopRotation() }
         if state.manual == nil || !state.isActive { stopPour() }
         render()
-        if pour { playPour(refilling: refilling) }
+        if pour { playPour(from: initialWidth) }
     }
 
-    private func playPour(refilling: Bool) {
+    private var filledWidth: CGFloat {
+        level.path?.boundingBoxOfPath.width ?? 0
+    }
+
+    private func playPour(from initialWidth: CGFloat) {
         if active && motion && state.isActive && state.manual != nil && cup.layer.animation(forKey: "transform") == nil {
-            CoffeePour.play(cup: cup, stream: stream, liquid: level, refilling: refilling)
+            CoffeePour.play(cup: cup, stream: stream, liquid: level, initialWidth: initialWidth)
         }
     }
 
@@ -191,8 +195,9 @@ final class CoffeeView: PopoverSection {
                 let matches = self.state.matchedIDs
                 self.coin.refresh(tint: self.tint, matched: !matches.isEmpty,
                                   dark: PopoverStyle.isDark(self.effectiveAppearance))
-                if self.active, !matches.contains(self.coin.displayedID ?? "") {
-                    self.coin.show(matches.first ?? Settings.coffeeBundleIDs.first, animated: false)
+                if self.active {
+                    let current = self.coin.displayedID.flatMap { matches.contains($0) ? $0 : nil }
+                    self.coin.show(current ?? matches.first ?? Settings.coffeeBundleIDs.first, animated: false)
                 }
             }
         }
@@ -216,7 +221,7 @@ final class CoffeeView: PopoverSection {
             if state.failed {
                 description = "Failed · Retrying"
             } else if let deadline = state.deadline, let duration = state.manual?.seconds {
-                let remaining = min(duration, max(0, deadline.timeIntervalSinceNow))
+                let remaining = min(duration, max(0, deadline - CoffeeClock.now))
                 fraction = remaining / duration
                 let seconds = Int(ceil(remaining))
                 description = seconds >= 3600
@@ -231,9 +236,8 @@ final class CoffeeView: PopoverSection {
         }
         value.stringValue = description
         timeButton.setAccessibilityLabel("\(title.stringValue), \(description). Choose duration")
-        let rect = CGRect(x: 0, y: 0, width: track.bounds.width * fraction, height: track.bounds.height)
         PopoverStyle.setWithoutAnimation {
-            self.level.path = CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil)
+            self.level.path = CoffeePour.fill(width: self.track.bounds.width * fraction)
         }
     }
 
@@ -285,10 +289,10 @@ final class CoffeeView: PopoverSection {
     }
 
     private func start(_ duration: CoffeeDuration) {
-        let refilling = state.manual != nil
+        let initialWidth = filledWidth
         CATransaction.begin()
         controller?.startManual(duration)
-        playPour(refilling: refilling)
+        playPour(from: initialWidth)
         CATransaction.commit()
     }
 
@@ -376,6 +380,7 @@ final class CoffeeView: PopoverSection {
     var hasScheduledWorkForTest: Bool { rotation != nil || isPouringForTest || cup.water.animationKeys()?.isEmpty == false }
     var isPouringForTest: Bool { cup.layer.animation(forKey: "transform") != nil }
     var displayedIDForTest: String? { coin.displayedID }
+    var usesPlaceholderForTest: Bool { coin.isPlaceholder }
     var descriptionForTest: String { value.stringValue }
 #endif
 }

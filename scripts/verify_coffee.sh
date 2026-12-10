@@ -52,7 +52,7 @@ printf 'bundleID=%s\nbundlePath=%s\nmethod=owned-glass-panel-coffee\n' "$TEST_BU
 /usr/bin/shasum -a 256 "$ROOT_DIR"/Core/*.swift "$ROOT_DIR"/Popover/*.swift \
     "$ROOT_DIR"/MenuBar/*.swift "$ROOT_DIR/tests/visual/capture_coffee.swift" \
     "$APP_DIR/Contents/MacOS/CoffeeProbe" > "$RESULTS/capture-inputs.sha256"
-wattson_run_timeout 150 /usr/bin/env WATTSON_FORCE_REDUCE_MOTION=0 \
+wattson_run_timeout 240 /usr/bin/env WATTSON_FORCE_REDUCE_MOTION=0 \
     WATTSON_FORCE_REDUCE_TRANSPARENCY=0 WATTSON_FORCE_INCREASE_CONTRAST=0 \
     "$APP_DIR/Contents/MacOS/CoffeeProbe" "$RESULTS" "$2" > "$RESULTS/run.log" 2> "$RESULTS/run.err"
 [[ -s "$RESULTS/evidence.json" ]]

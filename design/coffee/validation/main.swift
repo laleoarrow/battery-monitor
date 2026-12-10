@@ -88,7 +88,7 @@ MainActor.assumeIsolated {
     let seconds = ProcessInfo.processInfo.systemUptime - started
     let used = cpu() - before
     require(!row.hasScheduledWorkForTest && animations(row.layer!) == 0, "Hidden work restarted")
-    require(controller.state.isActive && controller.state.deadline! > Date(), "Hidden session stopped")
+    require(controller.state.isActive && controller.state.deadline! > CoffeeClock.now, "Hidden session stopped")
     checkpoint("elapsed", true, String(format: "wall=%.3fs cpu=%.3fms core=%.4f%% rowScheduledWork=0 rowAnimations=0",
                                        seconds, used * 1000, 100 * used / seconds))
     row.setPresentationActive(true)
@@ -105,9 +105,14 @@ MainActor.assumeIsolated {
     row.setPresentationActive(false)
     controller.stopManual()
     checkpoint("disabled", false)
+    Settings.coffeeBundleIDs = [fixture]
     controller.configure(mode: .apps, bundleIDs: [fixture])
+    row.setPresentationActive(true)
+    require(row.displayedIDForTest == fixture && row.usesPlaceholderForTest, "Expected an unregistered fixture")
     checkpoint("unmatched", false)
     waitForMatch(true, in: controller)
+    require(row.displayedIDForTest == fixture && !row.usesPlaceholderForTest, "Coin retained an obsolete placeholder")
+    row.setPresentationActive(false)
     checkpoint("launched", true)
     controller.startManual(.hour)
     checkpoint("beforeQuit", true)
@@ -161,31 +166,31 @@ MainActor.assumeIsolated {
     for condition in [CoffeeAvailability.battery, .unknown, .locked] {
         controller.configure(mode: .off, bundleIDs: [])
         require(controller.state.availability == .ready, "Lost AC or unlocked session")
-        engine.update(.start(.hour), availability: controller.state.availability, matchedIDs: [codex], now: Date())
+        engine.update(.start(.hour), availability: controller.state.availability, matchedIDs: [codex], now: CoffeeClock.now)
         checkpoint("before-\(condition)", true)
-        engine.update(.refresh, availability: condition, matchedIDs: [codex], now: Date())
+        engine.update(.refresh, availability: condition, matchedIDs: [codex], now: CoffeeClock.now)
         require(engine.state.manual == nil && !engine.state.isActive, "Invalid state retained manual request")
         checkpoint("injected-\(condition)", false)
     }
     controller.configure(mode: .off, bundleIDs: [])
     require(controller.state.availability == .ready, "Lost AC or unlocked session")
-    let now = Date()
+    let now = CoffeeClock.now
     engine.update(.start(.minutes30), availability: controller.state.availability, matchedIDs: [codex], now: now)
     checkpoint("before-expiry", true)
     engine.update(.refresh, availability: controller.state.availability, matchedIDs: [codex],
-                  now: now.addingTimeInterval(1800))
+                  now: now + 1_800)
     require(engine.state.manual == nil && engine.state.isActive, "Timeout to automatic failed")
     checkpoint("injected-expiry", true)
     rejectActivity = true
-    engine.update(.heartbeat, availability: controller.state.availability, matchedIDs: [codex], now: Date())
+    engine.update(.heartbeat, availability: controller.state.availability, matchedIDs: [codex], now: now + 1_810)
     require(engine.state.failed && !engine.state.isActive, "Activity error reported active")
     checkpoint("injected-error", false)
     controller.configure(mode: .off, bundleIDs: [])
     rejectActivity = false
-    engine.update(.heartbeat, availability: controller.state.availability, matchedIDs: [codex], now: Date())
+    engine.update(.heartbeat, availability: controller.state.availability, matchedIDs: [codex], now: now + 1_820)
     require(!engine.state.failed && engine.state.isActive, "Retry failed")
     checkpoint("recovered", true)
-    engine.update(.refresh, availability: .unknown, matchedIDs: [], now: Date())
+    engine.update(.refresh, availability: .unknown, matchedIDs: [], now: now + 1_820)
     checkpoint("released", false)
     controller.startManual(.twoHours)
     checkpoint("beforeStop", true)

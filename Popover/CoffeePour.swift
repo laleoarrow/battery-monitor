@@ -30,7 +30,12 @@ enum CoffeePour {
         return path
     }
 
-    static func frame(_ t: CGFloat, refilling: Bool = false) -> Frame {
+    static func fill(width: CGFloat) -> CGPath {
+        let rect = CGRect(x: 0, y: 0, width: width, height: trough.height)
+        return CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil)
+    }
+
+    static func frame(_ t: CGFloat, initialWidth: CGFloat = 0) -> Frame {
         func phase(_ start: CGFloat, _ end: CGFloat) -> CGFloat {
             min(1, max(0, (t - start) / (end - start)))
         }
@@ -51,14 +56,15 @@ enum CoffeePour {
         let settle = ease(0.68, 0.80) - ease(0.81, 1)
         let slosh = 0.19 * surge * sin(11 * .pi * t) + 0.25 * settle * sin(14 * .pi * (t - 0.73))
         let ripple = 1.6 + 3.1 * sin(12 * .pi * t) * (surge + settle) + 1.2 * sin(9 * .pi * t) * lift
-        let depth = 11.9 + 4.3 * (ease(0.28, 0.64) + (refilling ? 1 - ease(0, 0.17) : 0))
+        let depth = 11.9 + 4.3 * (ease(0.28, 0.64) + (initialWidth > 0 ? 1 - ease(0, 0.17) : 0))
         let water = waterline(depth: depth, slope: tan(tilt) + slosh, ripple: ripple)
 
         // Advance the head and then the tail along a short ballistic arc.
         let head = phase(0.207, 0.283)
         let tail = phase(0.69, 0.771)
         let progress = ease(0.28, 0.85)
-        let landing = CGPoint(x: trough.minX + 10, y: trough.maxY - 1 - 16 * progress)
+        let surface = max(progress, min(1, initialWidth / 10))
+        let landing = CGPoint(x: trough.minX + 10, y: trough.maxY - 1 - 16 * surface)
         let dx = landing.x - lip.x
         let dy = landing.y - lip.y
         func point(_ u: CGFloat) -> CGPoint {
@@ -70,6 +76,16 @@ enum CoffeePour {
             x: lip.x + dx * (tail + head) / 2, y: lip.y + dy * tail * head))
         let width = 2.05 * (ease(0.207, 0.285) - ease(0.65, 0.772))
 
+        // A refill extends the existing meniscus only after the stream reaches the trough.
+        let liquid = initialWidth > 0
+            ? fill(width: initialWidth + (trough.width - initialWidth) * progress)
+            : firstPour(progress: progress, ease: ease)
+        return Frame(transform: CATransform3DMakeAffineTransform(pose), inCup: water,
+                     steam: 1 - ease(0, 0.15) + ease(0.86, 1), stream: stream,
+                     streamWidth: width, liquid: liquid)
+    }
+
+    private static func firstPour(progress: CGFloat, ease: (CGFloat, CGFloat) -> CGFloat) -> CGPath {
         // Impact wets the floor in both directions before the level rises.
         let h = trough.height
         let left = 10 * (1 - ease(0.28, 0.36))
@@ -89,13 +105,11 @@ enum CoffeePour {
                       control1: CGPoint(x: shoulder + nose * 0.48, y: surface - 0.2 * crest),
                       control2: CGPoint(x: right - nose * 0.36, y: h))
         wave.closeSubpath()
-        return Frame(transform: CATransform3DMakeAffineTransform(pose), inCup: water,
-                     steam: 1 - ease(0, 0.15) + ease(0.86, 1), stream: stream,
-                     streamWidth: width, liquid: wave)
+        return wave
     }
 
-    static func play(cup: CoffeeCup, stream: CAShapeLayer, liquid: CAShapeLayer, refilling: Bool) {
-        let frames = (0...150).map { frame(CGFloat($0) / 150, refilling: refilling) }
+    static func play(cup: CoffeeCup, stream: CAShapeLayer, liquid: CAShapeLayer, initialWidth: CGFloat) {
+        let frames = (0...150).map { frame(CGFloat($0) / 150, initialWidth: initialWidth) }
         let start = CACurrentMediaTime()
         func animate(_ layer: CALayer, _ key: String, _ values: [Any]) {
             let animation = CAKeyframeAnimation(keyPath: key)

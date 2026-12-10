@@ -778,6 +778,7 @@ private final class PopoverNativeScroller: NSScroller {
 
 private final class PopoverScrollView: NSScrollView {
     let flowScroller = FlowScroller(frame: .zero)
+    var onViewportChange: (() -> Void)?
     private let nativeScroller = PopoverNativeScroller(frame: .zero)
     private var scrollbarStyle: Settings.ScrollbarStyle = .flow
 
@@ -825,6 +826,7 @@ private final class PopoverScrollView: NSScrollView {
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
         synchronizeFlowScroller()
+        onViewportChange?()
     }
 
     override func accessibilityVerticalScrollBar() -> Any? {
@@ -1095,12 +1097,23 @@ final class PopoverContentViewController: NSViewController {
     func setPresentationActive(_ active: Bool) {
         presentationActive = active
         scrollView.flowScroller.setPresentationActive(active)
-        coffeeView.setPresentationActive(active && isVisible(.coffee))
+        syncCoffeePresentation()
         runtimeView.setPresentationActive(active && isVisible(.runtime))
         footer.setHoverPresentationActive(active)
         historyView.setPresentationActive(active)
         topProcessesView.setPresentationActive(active && isVisible(.topProcesses))
         if !active { footer.cancelInteraction() }
+    }
+
+    private func syncCoffeePresentation() {
+        guard presentationActive, isVisible(.coffee) else {
+            coffeeView.setPresentationActive(false)
+            return
+        }
+        // Use clip geometry even before window attachment. An unsized document has no viewport yet.
+        let clip = scrollView.contentView
+        let frame = coffeeView.convert(coffeeView.bounds, to: clip)
+        coffeeView.setPresentationActive(documentView.bounds.isEmpty || !clip.bounds.intersection(frame).isEmpty)
     }
 
     func cancelActiveModeDrag() -> Bool { footer.cancelActiveModeDrag() }
@@ -1134,6 +1147,7 @@ final class PopoverContentViewController: NSViewController {
         scrollView.autohidesScrollers = true
         scrollView.hasHorizontalScroller = false
         scrollView.documentView = documentView
+        scrollView.onViewportChange = { [weak self] in self?.syncCoffeePresentation() }
         scrollView.setScrollbarStyle(Settings.scrollbarStyle)
         // tile() tracks the actual clip width. Autoresizing from the initial
         // zero-sized clip would instead add the viewport width twice.
@@ -1283,7 +1297,7 @@ final class PopoverContentViewController: NSViewController {
             }
         }
         topProcessesView.setPresentationActive(presentationActive && isVisible(.topProcesses))
-        coffeeView.setPresentationActive(presentationActive && isVisible(.coffee))
+        syncCoffeePresentation()
         runtimeView.setPresentationActive(presentationActive && isVisible(.runtime))
         if animationsEnabled { setAnimationsEnabled(true) }
         heightDidChange?(preferredHeight)

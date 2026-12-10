@@ -1,10 +1,38 @@
+import AppKit
 import IOKit.pwr_mgt
 import XCTest
 @testable import Wattson
 
 final class CoffeeEngineTests: XCTestCase {
-    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let now: TimeInterval = 12_345.125
     private let codex = ["com.openai.codex"]
+
+    func testDeadlineUsesContinuousSecondsIndependentOfCalendarTime() throws {
+        let lower = TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9
+        let start = CoffeeClock.now
+        let upper = TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9
+        XCTAssertTrue((lower...upper).contains(start))
+
+        let engine = CoffeeEngine(io: Probe().io)
+        engine.update(.start(.minutes30), availability: .ready, matchedIDs: [], now: start)
+        let deadline = try XCTUnwrap(engine.state.deadline)
+        XCTAssertEqual(deadline - start, 1_800, accuracy: 0.000_001)
+        engine.update(.refresh, availability: .ready, matchedIDs: [], now: deadline - 0.1)
+        XCTAssertTrue(engine.state.isActive)
+        engine.update(.refresh, availability: .ready, matchedIDs: [], now: deadline)
+        XCTAssertFalse(engine.state.isActive)
+    }
+
+    func testApplicationExtensionIgnoresCaseButExcludesBackgroundProcesses() {
+        for suffix in ["app", "APP", "App"] {
+            let url = URL(fileURLWithPath: "/Applications/Example.\(suffix)")
+            XCTAssertTrue(CoffeeController.isApplication(url, policy: .regular))
+            XCTAssertTrue(CoffeeController.isApplication(url, policy: .accessory))
+            XCTAssertFalse(CoffeeController.isApplication(url, policy: .prohibited))
+        }
+        XCTAssertFalse(CoffeeController.isApplication(nil, policy: .regular))
+        XCTAssertFalse(CoffeeController.isApplication(URL(fileURLWithPath: "/tmp/Example.xpc"), policy: .regular))
+    }
 
     func testMatchingUsesExactBundleIDsAndConfiguredOrderAcrossInstances() {
         let ids = ["com.openai.codex", "com.apple.Safari", "org.example.app", "org.example.editor"]

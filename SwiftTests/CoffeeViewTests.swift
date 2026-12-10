@@ -20,7 +20,7 @@ final class CoffeeViewTests: XCTestCase {
 
     private func state(_ manual: CoffeeDuration? = nil, seconds: Double? = nil, apps: [String] = [],
                        availability: CoffeeAvailability = .ready, failed: Bool = false) -> CoffeeState {
-        CoffeeState(availability: availability, manual: manual, deadline: seconds.map(Date.init(timeIntervalSinceNow:)),
+        CoffeeState(availability: availability, manual: manual, deadline: seconds.map { CoffeeClock.now + $0 },
                     matchedIDs: apps, isActive: !failed && availability == .ready && (manual != nil || !apps.isEmpty),
                     failed: failed)
     }
@@ -206,5 +206,27 @@ final class CoffeeViewTests: XCTestCase {
             XCTAssertGreaterThan(frame.streamWidth, 0)
         }
         XCTAssertEqual(width, CoffeePour.trough.width)
+    }
+
+    func testReselectingKeepsExistingLiquidThroughImpactAndFillsOnlyTheRemainder() throws {
+        let cases: [(CoffeeDuration, TimeInterval?)] = [(.minutes30, 900), (.hour, 30), (.indefinite, nil)]
+        for (manual, seconds) in cases {
+            let row = CoffeeView()
+            row.setPresentationActive(true)
+            row.setAnimationsEnabled(true)
+            row.present(state(manual, seconds: seconds))
+            let track = try XCTUnwrap(row.layer?.sublayers?.first { $0.frame == CoffeePour.trough })
+            let mask = try XCTUnwrap(track.sublayers?.first?.mask as? CAShapeLayer)
+            let before = try XCTUnwrap(mask.path)
+            row.present(state(.twoHours, seconds: 7200), pour: true)
+            let animation = try XCTUnwrap(mask.animation(forKey: "path") as? CAKeyframeAnimation)
+            let frames = try XCTUnwrap(animation.values as? [CGPath])
+            XCTAssertEqual(frames.first, before)
+            XCTAssertEqual(frames[frames.count / 4], before)
+            let widths = frames.map { $0.boundingBoxOfPath.width }
+            XCTAssertTrue(zip(widths, widths.dropFirst()).allSatisfy { $0 <= $1 })
+            XCTAssertEqual(widths.last, track.bounds.width)
+            row.setPresentationActive(false)
+        }
     }
 }

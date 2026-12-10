@@ -1,5 +1,13 @@
+import Darwin
 import Foundation
 import IOKit.pwr_mgt
+
+enum CoffeeClock {
+    /// Elapsed seconds include sleep and are independent of calendar adjustments.
+    static var now: TimeInterval {
+        TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9
+    }
+}
 
 enum CoffeeDuration: CaseIterable {
     case minutes30, hour, twoHours, indefinite
@@ -21,7 +29,7 @@ enum CoffeeAvailability {
 struct CoffeeState: Equatable {
     let availability: CoffeeAvailability
     let manual: CoffeeDuration?
-    let deadline: Date?
+    let deadline: TimeInterval?
     let matchedIDs: [String]
     let isActive: Bool
     let failed: Bool
@@ -60,14 +68,15 @@ final class CoffeeEngine {
 
     deinit { release() }
 
-    func update(_ event: Event, availability: CoffeeAvailability, matchedIDs: [String], now: Date, alwaysOnPower: Bool = false) {
+    func update(_ event: Event, availability: CoffeeAvailability, matchedIDs: [String],
+                now: TimeInterval, alwaysOnPower: Bool = false) {
         var manual = state.manual
         var deadline = state.deadline
         var heartbeat = false
         switch event {
         case .start(let duration):
             manual = duration
-            deadline = duration.seconds.map { now.addingTimeInterval($0) }
+            deadline = duration.seconds.map { now + $0 }
         case .stopManual:
             manual = nil
             deadline = nil
