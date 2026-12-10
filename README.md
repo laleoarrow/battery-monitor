@@ -25,6 +25,8 @@
   <a href="https://github.com/laleoarrow/battery-monitor/releases/latest">Download</a>
   ·
   <a href="https://github.com/laleoarrow/battery-monitor/releases">Release notes</a>
+  ·
+  <a href="#support-wattson">Support Wattson</a>
 </p>
 
 <p align="center">
@@ -213,6 +215,15 @@ App in the same PKG. Building these artifacts does not publish a release.
   <a href="https://github.com/laleoarrow/battery-monitor/actions/workflows/promote-release.yml"><img alt="Developer ID release promotion workflow" src="https://img.shields.io/github/actions/workflow/status/laleoarrow/battery-monitor/promote-release.yml?branch=main&amp;event=workflow_dispatch&amp;style=for-the-badge&amp;logo=githubactions&amp;logoColor=white&amp;label=Signed%20Promote&amp;labelColor=242938"></a>
 </p>
 </details>
+
+## Support Wattson
+
+If Wattson helps you, you can scan the code with WeChat Pay to leave a tip.
+Tips are optional and unlock no extra features.
+
+<img src="docs/WeChatSupport.png" width="180" alt="WeChat Pay QR code for supporting Wattson">
+
+For questions or feedback, email [624761994@qq.com](mailto:624761994@qq.com).
 
 ## Project links
 

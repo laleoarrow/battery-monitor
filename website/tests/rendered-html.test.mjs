@@ -238,6 +238,18 @@ test("exports current and historical design galleries with unchanged assets", as
   assert.ok(exportedCount > 1, "the export must include historical galleries");
 });
 
+test("publishes linked Mac App Store support and privacy pages", async () => {
+  const docs = new URL("../../docs/", import.meta.url);
+  await access(new URL("wattson-info.css", docs));
+  for (const [page, other] of [["support", "privacy"], ["privacy", "support"]]) {
+    const html = await readFile(new URL(`${page}/index.html`, docs), "utf8");
+    assert.match(html, /Mac App Store/);
+    assert.match(html, /href="mailto:624761994@qq\.com"/);
+    assert.ok(html.includes(`href="../${other}/"`));
+    assert.doesNotMatch(html, /<script\b|WeChat|sponsor|donate|funding/i);
+  }
+});
+
 test("preserves non-site documentation during the Pages export", async () => {
   const exporter = await readFile(
     new URL("../scripts/export-pages.mjs", import.meta.url),
