@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { access, readFile, readdir, stat } from "node:fs/promises";
 import test from "node:test";
 
@@ -236,6 +237,23 @@ test("exports current and historical design galleries with unchanged assets", as
     exportedCount += 1;
   }
   assert.ok(exportedCount > 1, "the export must include historical galleries");
+});
+
+test("uses Wattson’s transparent app artwork for the page header and browser tabs", async () => {
+  const root = new URL("../../", import.meta.url);
+  const logo = await readFile(new URL("design/icon/in-app-logo/AppLogoColor.png", root));
+  const revision = createHash("sha256").update(logo).digest("hex").slice(0, 10);
+  const icon = `favicon.png?v=${revision}`;
+  for (const path of ["website/public/favicon.png", "docs/favicon.png"]) {
+    assert.ok((await readFile(new URL(path, root))).equals(logo), path);
+  }
+  for (const page of ["index.html", "404.html", "support/index.html", "privacy/index.html"]) {
+    const html = await readFile(new URL(`docs/${page}`, root), "utf8");
+    const nested = page.includes("/");
+    const url = (nested ? "../" : "/battery-monitor/") + icon;
+    assert.ok(html.includes(`rel="icon" href="${url}"`), page);
+    if (nested) assert.ok(html.includes(`<img src="${url}"`), page);
+  }
 });
 
 test("publishes linked Mac App Store support and privacy pages", async () => {

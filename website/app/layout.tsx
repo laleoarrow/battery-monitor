@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   title,
   description,
   icons: {
-    icon: "/favicon.png",
-    shortcut: "/favicon.png",
+    icon: "/favicon.png?v=b5d4134fe0",
+    shortcut: "/favicon.png?v=b5d4134fe0",
   },
   openGraph: {
     title,
