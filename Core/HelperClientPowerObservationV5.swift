@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 import CoreFoundation
 
@@ -316,4 +317,5 @@ extension HelperClient {
     }
 }
 
+#endif
 #endif

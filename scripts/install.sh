@@ -159,6 +159,8 @@ for dock_logo_resource in AppDockLogoColor.png AppDockLogoClearLight.png AppDock
         "$APP_DIR/Contents/Resources/$dock_logo_resource"
 done
 
+cp "$ROOT_DIR/docs/WeChatSupport.png" "$APP_DIR/Contents/Resources/"
+
 # 6. Sign and verify the candidate.
 wattson_run codesign --force --sign - --entitlements "$APP_ENTITLEMENTS" "$APP_DIR" >/dev/null
 echo "  ✅ Ad-hoc code signature"

@@ -5,7 +5,7 @@ import AppKit
 enum ModuleIconArtwork {
     enum SidebarIcon: CaseIterable { case general, display, modules }
 
-    enum GeneralIcon: CaseIterable { case login, battery, update, automatic, feedback }
+    enum GeneralIcon: CaseIterable { case login, battery, update, automatic, feedback, tip, privacy }
 
     enum PowerIcon: CaseIterable { case adapter, disconnected, system, battery, charging, clock }
 
@@ -661,6 +661,92 @@ enum ModuleIconArtwork {
                     let path = NSBezierPath(ovalIn: NSRect(x: 17.6, y: 12.1, width: 1.2, height: 1.2))
                     accent.setFill()
                     path.fill()
+                }
+            case .tip:
+                do {
+                    if !increasedContrast {
+                        let path = CGMutablePath()
+                        path.move(to: NSPoint(x: 3.5, y: 12.1))
+                        path.addCurve(to: NSPoint(x: 20.5, y: 12.1), control1: NSPoint(x: 9.3, y: 9.4), control2: NSPoint(x: 14.7, y: 15.1))
+                        path.addCurve(to: NSPoint(x: 12, y: 20.4), control1: NSPoint(x: 18.8, y: 15.6), control2: NSPoint(x: 14.6, y: 18.9))
+                        path.addCurve(to: NSPoint(x: 3.5, y: 12.1), control1: NSPoint(x: 9.4, y: 18.9), control2: NSPoint(x: 5.2, y: 15.6))
+                        path.closeSubpath()
+                        drawGradient(path, strokeWidth: nil,
+                                     colors: [accent.withAlphaComponent(0.54).cgColor, accent.withAlphaComponent(0.12).cgColor],
+                                     locations: [0, 1], start: NSPoint(x: 12, y: 11.6), end: NSPoint(x: 12, y: 20.4))
+                    }
+                }
+                do {
+                    let path = NSBezierPath()
+                    path.move(to: NSPoint(x: 3.5, y: 12.1))
+                    path.curve(to: NSPoint(x: 20.5, y: 12.1), controlPoint1: NSPoint(x: 9.3, y: 9.4), controlPoint2: NSPoint(x: 14.7, y: 15.1))
+                    accent.setStroke()
+                    path.lineWidth = 1.25 * contrastScale
+                    path.lineCapStyle = .round
+                    path.lineJoinStyle = .round
+                    path.stroke()
+                }
+                do {
+                    let path = NSBezierPath()
+                    path.move(to: NSPoint(x: 12, y: 20.4))
+                    path.curve(to: NSPoint(x: 2.6, y: 9), controlPoint1: NSPoint(x: 9.2, y: 18.7), controlPoint2: NSPoint(x: 2.6, y: 13.9))
+                    path.curve(to: NSPoint(x: 12, y: 6.4), controlPoint1: NSPoint(x: 2.6, y: 4), controlPoint2: NSPoint(x: 8.5, y: 1.9))
+                    path.curve(to: NSPoint(x: 21.4, y: 9), controlPoint1: NSPoint(x: 15.5, y: 1.9), controlPoint2: NSPoint(x: 21.4, y: 4))
+                    path.curve(to: NSPoint(x: 12, y: 20.4), controlPoint1: NSPoint(x: 21.4, y: 13.9), controlPoint2: NSPoint(x: 14.8, y: 18.7))
+                    path.close()
+                    ink.setStroke()
+                    path.lineWidth = 1.25 * contrastScale
+                    path.lineCapStyle = .round
+                    path.lineJoinStyle = .round
+                    path.stroke()
+                }
+            case .privacy:
+                do {
+                    if !increasedContrast {
+                        let path = CGMutablePath()
+                        path.move(to: NSPoint(x: 12, y: 2.6))
+                        path.addCurve(to: NSPoint(x: 19.8, y: 5.5), control1: NSPoint(x: 14.6, y: 4.3), control2: NSPoint(x: 17, y: 5))
+                        path.addLine(to: NSPoint(x: 19.8, y: 10.3))
+                        path.addCurve(to: NSPoint(x: 12, y: 21.4), control1: NSPoint(x: 19.8, y: 15.8), control2: NSPoint(x: 16.3, y: 19.2))
+                        path.addCurve(to: NSPoint(x: 4.2, y: 10.3), control1: NSPoint(x: 7.7, y: 19.2), control2: NSPoint(x: 4.2, y: 15.8))
+                        path.addLine(to: NSPoint(x: 4.2, y: 5.5))
+                        path.addCurve(to: NSPoint(x: 12, y: 2.6), control1: NSPoint(x: 7, y: 5), control2: NSPoint(x: 9.4, y: 4.3))
+                        path.closeSubpath()
+                        drawGradient(path, strokeWidth: nil,
+                                     colors: [accent.withAlphaComponent(0.02).cgColor, accent.withAlphaComponent(0.24).cgColor],
+                                     locations: [0, 1], start: NSPoint(x: 12, y: 3), end: NSPoint(x: 12, y: 21))
+                    }
+                }
+                do {
+                    let path = NSBezierPath()
+                    path.move(to: NSPoint(x: 12, y: 2.6))
+                    path.curve(to: NSPoint(x: 19.8, y: 5.5), controlPoint1: NSPoint(x: 14.6, y: 4.3), controlPoint2: NSPoint(x: 17, y: 5))
+                    path.line(to: NSPoint(x: 19.8, y: 10.3))
+                    path.curve(to: NSPoint(x: 12, y: 21.4), controlPoint1: NSPoint(x: 19.8, y: 15.8), controlPoint2: NSPoint(x: 16.3, y: 19.2))
+                    path.curve(to: NSPoint(x: 4.2, y: 10.3), controlPoint1: NSPoint(x: 7.7, y: 19.2), controlPoint2: NSPoint(x: 4.2, y: 15.8))
+                    path.line(to: NSPoint(x: 4.2, y: 5.5))
+                    path.curve(to: NSPoint(x: 12, y: 2.6), controlPoint1: NSPoint(x: 7, y: 5), controlPoint2: NSPoint(x: 9.4, y: 4.3))
+                    path.close()
+                    ink.setStroke()
+                    path.lineWidth = 1.25 * contrastScale
+                    path.lineCapStyle = .round
+                    path.lineJoinStyle = .round
+                    path.stroke()
+                }
+                do {
+                    let path = NSBezierPath(ovalIn: NSRect(x: 10.2, y: 8.6, width: 3.6, height: 3.6))
+                    accent.setFill()
+                    path.fill()
+                }
+                do {
+                    let path = NSBezierPath()
+                    path.move(to: NSPoint(x: 12, y: 11.7))
+                    path.line(to: NSPoint(x: 12, y: 14.8))
+                    accent.setStroke()
+                    path.lineWidth = 1.45 * contrastScale
+                    path.lineCapStyle = .round
+                    path.lineJoinStyle = .round
+                    path.stroke()
                 }
             }
             return true

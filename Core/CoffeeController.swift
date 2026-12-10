@@ -15,8 +15,15 @@ final class CoffeeController: NSObject {
     private var powerSource: CFRunLoopSource?
     private var heartbeat: Timer?
     private var expiry: Timer?
+#if !WATTSON_APP_STORE
     private static let didLock = Notification.Name("com.apple.screenIsLocked")
     private static let didUnlock = Notification.Name("com.apple.screenIsUnlocked")
+#else
+    private static let didLock = Notification.Name.NSApplicationProtectedDataWillBecomeUnavailable
+    private static let didUnlock = Notification.Name.NSApplicationProtectedDataDidBecomeAvailable
+    private static let loginWindowID = "com.apple.loginwindow"
+    private var screensAsleep = false
+#endif
 
     deinit {
         heartbeat?.invalidate()
@@ -35,11 +42,21 @@ final class CoffeeController: NSObject {
         ] {
             workspace.addObserver(self, selector: #selector(handle(_:)), name: name, object: nil)
         }
+#if !WATTSON_APP_STORE
         for name in [Self.didLock, Self.didUnlock] {
             DistributedNotificationCenter.default().addObserver(
                 self, selector: #selector(handle(_:)), name: name, object: nil, suspensionBehavior: .deliverImmediately
             )
         }
+#else
+        for name in [Self.didLock, Self.didUnlock] {
+            NotificationCenter.default.addObserver(self, selector: #selector(handle(_:)), name: name, object: nil)
+        }
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
+            workspace.addObserver(self, selector: #selector(handle(_:)), name: name, object: nil)
+        }
+#endif
         NotificationCenter.default.addObserver(
             self, selector: #selector(handle(_:)), name: NSApplication.willTerminateNotification, object: nil
         )
@@ -58,7 +75,11 @@ final class CoffeeController: NSObject {
         started = false
         sessionBlockedUntil = 0
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+#if !WATTSON_APP_STORE
         DistributedNotificationCenter.default().removeObserver(self)
+#else
+        screensAsleep = false
+#endif
         NotificationCenter.default.removeObserver(self)
         applications = nil
         if let powerSource { CFRunLoopSourceInvalidate(powerSource) }
@@ -105,6 +126,23 @@ final class CoffeeController: NSObject {
             sessionBlockedUntil = ProcessInfo.processInfo.systemUptime + 2
         case Self.didUnlock, NSWorkspace.sessionDidBecomeActiveNotification:
             sessionBlockedUntil = 0
+#if WATTSON_APP_STORE
+        case NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification:
+            // The lock UI can become active several seconds before protected data is unavailable.
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier == Self.loginWindowID else { return }
+            if notification.name == NSWorkspace.didActivateApplicationNotification {
+                sessionBlockedUntil = ProcessInfo.processInfo.systemUptime + 2
+            } else {
+                sessionBlockedUntil = 0
+                DispatchQueue.main.async { [weak self] in self?.refresh() }
+                return
+            }
+        case NSWorkspace.screensDidSleepNotification:
+            screensAsleep = true
+        case NSWorkspace.screensDidWakeNotification:
+            screensAsleep = false
+#endif
         case NSWorkspace.didWakeNotification:
             // A relative run-loop timer may have paused while the deadline advanced.
             expiry?.invalidate()
@@ -124,7 +162,7 @@ final class CoffeeController: NSObject {
         let previous = state
         let matches = watchedIDs.isEmpty ? [] : Self.matches(watchedIDs)
         let availability: CoffeeAvailability = ProcessInfo.processInfo.systemUptime < sessionBlockedUntil
-            ? .locked : Self.availability()
+            ? .locked : availability()
         engine.update(event, availability: availability, matchedIDs: matches,
                       now: CoffeeClock.now, alwaysOnPower: alwaysOnPower)
         // Coalesce periodic recovery and user activity. No clock runs when both sources are off.
@@ -174,10 +212,17 @@ final class CoffeeController: NSObject {
         return ids.filter { running.contains($0.lowercased()) }
     }
 
-    private static func availability() -> CoffeeAvailability {
+    private func availability() -> CoffeeAvailability {
+#if !WATTSON_APP_STORE
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               session["kCGSSessionOnConsoleKey"] as? Bool == true,
               session["CGSSessionScreenIsLocked"] as? Bool != true else { return .locked }
+#else
+        guard !screensAsleep, NSApp.isProtectedDataAvailable,
+              NSWorkspace.shared.frontmostApplication?.bundleIdentifier != Self.loginWindowID,
+              let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              session[kCGSessionOnConsoleKey as String] as? Bool == true else { return .locked }
+#endif
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let type = IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String?
         else { return .unknown }

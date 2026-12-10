@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import CoreFoundation
 import Foundation
 
@@ -107,3 +108,4 @@ extension HelperClient {
         TopProcessesClient(transport: UnixSocketPowerObservationTransport()).fetch()
     }
 }
+#endif

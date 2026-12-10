@@ -15,6 +15,7 @@ enum PowerObservationRuntimeEvent: Equatable {
         return .normal
     }
 
+#if !WATTSON_APP_STORE
     fileprivate var bandEvent: PSTRBandEvent {
         switch self {
         case .normal: return .normal
@@ -22,8 +23,10 @@ enum PowerObservationRuntimeEvent: Equatable {
         case .sleepWake: return .sleepWake
         }
     }
+#endif
 }
 
+#if !WATTSON_APP_STORE
 struct PowerObservationRuntimeSample {
     let sequence: UInt64
     let visibleSnapshot: PowerSnapshot?
@@ -364,3 +367,22 @@ private final class RuntimeAcquisitionBox {
         )
     }
 }
+#else
+struct PowerObservationRuntimeSample {
+    let visibleSnapshot: PowerSnapshot?
+}
+
+final class PowerObservationRuntimeController {
+    // StatusItemController serializes sampling on its background queue.
+    private var fallback = BatteryTimeFallback()
+
+    func sample(event: PowerObservationRuntimeEvent) -> PowerObservationRuntimeSample {
+        if event == .sleepWake { fallback.reset() }
+        guard case let .snapshot(snapshot) = BatterySampler.sampleResult(fallback: &fallback) else {
+            fallback.reset()
+            return PowerObservationRuntimeSample(visibleSnapshot: nil)
+        }
+        return PowerObservationRuntimeSample(visibleSnapshot: snapshot)
+    }
+}
+#endif

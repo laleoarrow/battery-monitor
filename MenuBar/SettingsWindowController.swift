@@ -10,6 +10,7 @@ protocol SettingsSectionController: AnyObject {
 }
 
 struct SettingsWindowDependencies {
+#if !WATTSON_APP_STORE
     let loginItemState: () -> LoginItemState
     let refreshLoginItem: (_ completion: @escaping (LoginItemState) -> Void) -> Void
     let setLoginItemEnabled: (
@@ -76,6 +77,12 @@ struct SettingsWindowDependencies {
         },
         systemBatteryIconReadStatus: { SystemBatteryIconController.readStatus }
     )
+#else
+    let increaseContrast: () -> Bool
+    static let live = SettingsWindowDependencies(
+        increaseContrast: { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
+    )
+#endif
 }
 
 private enum SettingsStyle {
@@ -100,7 +107,6 @@ private enum SettingsStyle {
     static let sidebarFont = NSFont.systemFont(ofSize: 13, weight: .regular)
 
     static let toggleSize = NSSize(width: 38, height: 22)
-    static let generalListHeight: CGFloat = 136
     static let generalRowHeight: CGFloat = 68
     static let rowIconSize: CGFloat = 28
     static let rowSymbolSize: CGFloat = 20
@@ -751,6 +757,7 @@ private final class SettingsAppearancePopupButton: NSPopUpButton {
     }
 }
 
+#if !WATTSON_APP_STORE
 private final class SettingsWhitelistButton: NSButton {
     weak var focusScrollView: NSView?
 
@@ -760,13 +767,16 @@ private final class SettingsWhitelistButton: NSButton {
         return accepted
     }
 }
+#endif
 
 private final class SettingsFeedbackButton: NSButton {
+    weak var supportGroup: NSView?
+
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
-        if accepted, let row = superview {
-            let inset = Settings.usesLiquidGlass ? SettingsStyle.groupOpticalInset : 0
-            row.scrollToVisible(row.bounds.insetBy(dx: -inset, dy: -inset))
+        if accepted, let supportGroup {
+            let inset = SettingsStyle.groupOpticalInset
+            supportGroup.scrollToVisible(supportGroup.bounds.insetBy(dx: -inset, dy: -inset))
         }
         return accepted
     }
@@ -814,10 +824,91 @@ private final class GeneralSettingsIconView: NSImageView, SettingsContrastRefres
     }
 }
 
+private enum WattsonSupport {
+    static let email = "624761994@qq.com"
+    static let mailURL = URL(string: "mailto:\(email)")!
+}
+
+#if !WATTSON_APP_STORE
+final class WeChatTipPanel: NSPanel {
+    init(qrURL: URL? = Bundle.main.url(forResource: "WeChatSupport", withExtension: "png")) {
+        super.init(contentRect: .zero, styleMask: [.titled, .fullSizeContentView],
+                   backing: .buffered, defer: false)
+        title = "Support Wattson"
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        isReleasedWhenClosed = false
+        isRestorable = false
+
+        let heading = NSTextField(labelWithString: title)
+        heading.font = .systemFont(ofSize: 17, weight: .semibold)
+        let stack = NSStackView(views: [heading])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 8
+        if let qrURL, let data = try? Data(contentsOf: qrURL),
+           let bitmap = NSBitmapImageRep(data: data)?.cgImage, bitmap.width == bitmap.height {
+            stack.addArrangedSubview(NSTextField(labelWithString: "Scan with WeChat to tip the developer."))
+            // 51 modules including the quiet zone, each four points wide.
+            let code = NSImage(size: NSSize(width: 204, height: 204), flipped: false) { bounds in
+                guard let context = NSGraphicsContext.current?.cgContext else { return false }
+                context.interpolationQuality = .none
+                context.draw(bitmap, in: bounds)
+                return true
+            }
+            let image = NSImageView(image: code)
+            image.identifier = NSUserInterfaceItemIdentifier("settings.tip.qr")
+            image.setAccessibilityLabel("WeChat QR code for an optional tip to the developer")
+            image.imageScaling = .scaleNone
+            stack.addArrangedSubview(image)
+            let note = NSTextField(labelWithString: "Tips are optional and don’t unlock any features.")
+            note.font = .systemFont(ofSize: 12)
+            note.textColor = .secondaryLabelColor
+            stack.addArrangedSubview(note)
+        } else {
+            stack.addArrangedSubview(NSTextField(labelWithString: "The WeChat QR code is unavailable."))
+        }
+
+        let contact = NSTextField(labelWithAttributedString: NSAttributedString(
+            string: WattsonSupport.email, attributes: [
+                .link: WattsonSupport.mailURL, .foregroundColor: NSColor.linkColor,
+                .font: NSFont.systemFont(ofSize: 12),
+            ]
+        ))
+        contact.isSelectable = true
+        contact.allowsEditingTextAttributes = true
+        contact.setAccessibilityLabel("Email the developer at \(WattsonSupport.email)")
+        let close = NSButton(title: "Close", target: self, action: #selector(cancelOperation(_:)))
+        close.keyEquivalent = "\r"
+        close.bezelStyle = .rounded
+        let footer = NSStackView(views: [contact, NSView(), close])
+        footer.orientation = .horizontal
+        footer.alignment = .centerY
+        footer.widthAnchor.constraint(equalToConstant: 288).isActive = true
+        stack.addArrangedSubview(footer)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        guard let contentView else { return }
+        contentView.addSubview(stack)
+        setContentSize(NSSize(width: 336, height: ceil(stack.fittingSize.height) + 40))
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+        ])
+        initialFirstResponder = close
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        sheetParent?.endSheet(self)
+    }
+}
+#endif
+
 private final class GeneralSettingsSectionController: NSObject, SettingsSectionController {
+#if !WATTSON_APP_STORE
     private static let controlsInstallerURL = URL(
         string: "https://github.com/laleoarrow/battery-monitor/releases/latest"
     )!
+#endif
 
     let identifier = "general"
     let title = "General"
@@ -825,12 +916,19 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     let view = NSView()
 
     private let dependencies: SettingsWindowDependencies
+#if !WATTSON_APP_STORE
     private let loginButton: SettingsToggleButton
     private let batteryButton: SettingsToggleButton
     private let updateButton = NSButton()
     private let automaticUpdateButton: SettingsToggleButton
-    private let feedbackButton = SettingsFeedbackButton()
     private let feedbackDetail = NSTextField(labelWithString: "Save diagnostics and review a report on GitHub")
+#else
+    private let privacyButton = SettingsFeedbackButton()
+    private let feedbackDetail = NSTextField(labelWithString: WattsonSupport.email)
+    private let feedbackAccessibilityPurpose = "Email the developer about Wattson."
+#endif
+    private let feedbackButton = SettingsFeedbackButton()
+    private let tipButton = SettingsFeedbackButton()
     private let feedbackError = NSTextField(labelWithString: "")
     private let liquidGlassSwitch = NSSwitch()
     private let liquidGlassStylePopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -843,6 +941,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     private let dockPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let scrollbarPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private var appearanceObserver: NSObjectProtocol?
+#if !WATTSON_APP_STORE
     private let loginDetail = NSTextField(labelWithString: "")
     private let loginError = NSTextField(labelWithString: "")
     private let batteryDetail = NSTextField(labelWithString: "")
@@ -878,9 +977,11 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     private var availableRelease: UpdateRelease?
     private var loginNeedsRecovery = false
     private var batteryNeedsRecovery = false
+#endif
 
     init(dependencies: SettingsWindowDependencies) {
         self.dependencies = dependencies
+#if !WATTSON_APP_STORE
         loginButton = SettingsToggleButton(
             accessibilityLabel: "Launch at Login",
             increaseContrast: dependencies.increaseContrast
@@ -893,6 +994,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             accessibilityLabel: "Check for Updates on Launch",
             increaseContrast: dependencies.increaseContrast
         )
+#endif
         super.init()
 
         configureControls()
@@ -901,9 +1003,11 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     }
 
     deinit {
+#if !WATTSON_APP_STORE
         if let batteryObserver {
             NotificationCenter.default.removeObserver(batteryObserver)
         }
+#endif
         if let appearanceObserver {
             NotificationCenter.default.removeObserver(appearanceObserver)
         }
@@ -918,6 +1022,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             return
         }
 
+#if !WATTSON_APP_STORE
         refreshLoginItem()
         refreshBatteryIcon()
         renderAutomaticUpdates()
@@ -925,9 +1030,11 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
            updateError.isHidden, updateDetail.stringValue.isEmpty {
             renderCurrentVersion()
         }
+#endif
     }
 
     private func configureControls() {
+#if !WATTSON_APP_STORE
         configureSwitch(loginButton)
         loginButton.target = self
         loginButton.action = #selector(toggleLoginItem(_:))
@@ -973,6 +1080,10 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         )
 
         feedbackButton.title = "Report…"
+#else
+        feedbackButton.title = "Email…"
+        feedbackDetail.isSelectable = true
+#endif
         feedbackButton.bezelStyle = .rounded
         feedbackButton.controlSize = .regular
         feedbackButton.font = .systemFont(ofSize: 12, weight: .medium)
@@ -989,6 +1100,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         configureDetailLabel(feedbackDetail, identifier: "settings.general.feedback.detail")
         configureErrorLabel(feedbackError, identifier: "settings.general.feedback.error")
 
+#if !WATTSON_APP_STORE
         configureDetailLabel(
             loginDetail,
             identifier: "settings.general.login.detail"
@@ -1034,8 +1146,10 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         controlsRecoveryButton.setAccessibilityHelp(
             "Open Wattson’s official GitHub release for the optional full PKG installer. No download or authorization starts automatically."
         )
+#endif
     }
 
+#if !WATTSON_APP_STORE
     private func configureSwitch(_ button: NSButton) {
         button.controlSize = .regular
         button.cell?.lineBreakMode = .byClipping
@@ -1046,6 +1160,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             button.heightAnchor.constraint(equalToConstant: SettingsStyle.toggleSize.height),
         ])
     }
+#endif
 
     private func configureDetailLabel(
         _ label: NSTextField,
@@ -1069,6 +1184,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
 
     private func buildView() {
         view.identifier = NSUserInterfaceItemIdentifier("settings.section.general")
+#if !WATTSON_APP_STORE
         let startupRows = [
             row(
                 identifier: "login",
@@ -1109,6 +1225,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
                 hasSeparator: false
             ),
         ]
+#endif
         func makeList(_ views: [NSView], identifier: String) -> NSView {
             let rows = NSStackView(views: views)
             rows.orientation = .vertical
@@ -1126,7 +1243,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             list.addSubview(rows)
             let surface = SettingsGlassSurface(controls: list)
             NSLayoutConstraint.activate([
-                surface.heightAnchor.constraint(equalToConstant: SettingsStyle.generalListHeight),
+                surface.heightAnchor.constraint(equalToConstant: SettingsStyle.generalRowHeight * CGFloat(views.count)),
                 rows.leadingAnchor.constraint(equalTo: list.leadingAnchor),
                 rows.trailingAnchor.constraint(equalTo: list.trailingAnchor),
                 rows.topAnchor.constraint(equalTo: list.topAnchor),
@@ -1134,10 +1251,12 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             ])
             return surface
         }
+#if !WATTSON_APP_STORE
         let startup = settingsGroup(title: "Startup & Menu Bar", identifier: "settings.general.startup",
                                     content: makeList(startupRows, identifier: "settings.general.list"))
         let updates = settingsGroup(title: "Updates", identifier: "settings.general.updates",
                                     content: makeList(updateRows, identifier: "settings.general.updates.list"))
+#endif
 
         let heading = SettingsPageHeading(labelWithString: title)
         heading.identifier = NSUserInterfaceItemIdentifier("settings.general.heading")
@@ -1147,6 +1266,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         heading.translatesAutoresizingMaskIntoConstraints = false
 
         view.addSubview(heading)
+#if !WATTSON_APP_STORE
         controlsRecovery.orientation = .vertical
         controlsRecovery.alignment = .leading
         controlsRecovery.spacing = 8
@@ -1155,11 +1275,21 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         controlsRecovery.addArrangedSubview(controlsRecoveryDetail)
         controlsRecovery.addArrangedSubview(controlsRecoveryButton)
         controlsRecovery.isHidden = true
+#endif
 
         let appearance = makeAppearanceSection()
-        let feedback = settingsGroup(title: "Support", identifier: "settings.general.support",
-                                     content: makeFeedbackSection())
-        let document = SettingsFormStackView(views: [startup, controlsRecovery, updates, appearance, feedback])
+        let support = makeList(makeSupportRows(), identifier: "settings.general.support.list")
+        support.identifier = NSUserInterfaceItemIdentifier("settings.general.feedback")
+        feedbackButton.supportGroup = support
+        let feedback = settingsGroup(title: "Support", identifier: "settings.general.support", content: support)
+        tipButton.supportGroup = support
+#if WATTSON_APP_STORE
+        privacyButton.supportGroup = support
+        let groups = [appearance, feedback]
+#else
+        let groups = [startup, controlsRecovery, updates, appearance, feedback]
+#endif
+        let document = SettingsFormStackView(views: groups)
         document.orientation = .vertical
         document.alignment = .leading
         document.spacing = 16
@@ -1217,39 +1347,67 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             scrollDocument.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             scrollDocument.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             scrollDocument.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
-            startup.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -2 * opticalInset),
-            updates.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -2 * opticalInset),
-            controlsRecovery.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -2 * opticalInset),
-            appearance.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -2 * opticalInset),
-            feedback.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -2 * opticalInset),
-            controlsRecoveryDetail.widthAnchor.constraint(equalTo: controlsRecovery.widthAnchor),
         ])
+        for group in groups {
+            group.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -2 * opticalInset).isActive = true
+        }
+#if !WATTSON_APP_STORE
+        controlsRecoveryDetail.widthAnchor.constraint(equalTo: controlsRecovery.widthAnchor).isActive = true
+#endif
     }
 
-    private func makeFeedbackSection() -> NSView {
-        let feedbackRow = row(
-            identifier: "feedback", artwork: .feedback,
-            visibleTitle: "Send Feedback", button: feedbackButton,
-            detail: feedbackDetail, error: feedbackError, hasSeparator: false
-        )
-        feedbackRow.translatesAutoresizingMaskIntoConstraints = false
-        let box = SettingsAdaptiveBorderBox(increaseContrast: dependencies.increaseContrast)
-        box.boxType = .custom
-        box.titlePosition = .noTitle
-        box.cornerRadius = SettingsStyle.surfaceCornerRadius
-        box.fillColor = SettingsStyle.surfaceBackground
-        box.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(feedbackRow)
-        let surface = SettingsGlassSurface(controls: box)
-        surface.identifier = NSUserInterfaceItemIdentifier("settings.general.feedback")
-        NSLayoutConstraint.activate([
-            feedbackRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            feedbackRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
-            feedbackRow.topAnchor.constraint(equalTo: box.topAnchor),
-            feedbackRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
-            surface.heightAnchor.constraint(equalToConstant: SettingsStyle.generalRowHeight),
-        ])
-        return surface
+    private func makeSupportRows() -> [NSView] {
+        let feedback = row(identifier: "feedback", artwork: .feedback,
+                           visibleTitle: "Send Feedback", button: feedbackButton,
+                           detail: feedbackDetail, error: feedbackError, hasSeparator: true)
+        func actionRow(_ identifier: String, title: String, caption: String, artwork: ModuleIconArtwork.GeneralIcon,
+                       button: SettingsFeedbackButton, action: Selector, separator: Bool = false) -> NSView {
+            let detail = NSTextField(labelWithString: caption)
+            configureDetailLabel(detail, identifier: "settings.general.\(identifier).detail")
+            button.bezelStyle = .rounded
+            button.font = feedbackButton.font
+            button.target = self
+            button.action = action
+            button.setAccessibilityIdentifier("settings.general.\(identifier).button")
+            button.setAccessibilityHelp(caption)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                button.widthAnchor.constraint(equalToConstant: SettingsStyle.generalActionSize.width),
+                button.heightAnchor.constraint(equalToConstant: SettingsStyle.generalActionSize.height),
+            ])
+            return row(identifier: identifier, artwork: artwork, visibleTitle: title,
+                       button: button, detail: detail, error: nil, hasSeparator: separator)
+        }
+        tipButton.title = "Tip…"
+#if WATTSON_APP_STORE
+        privacyButton.title = "Open…"
+        privacyButton.setAccessibilityLabel("Privacy Policy")
+        let privacy = actionRow("privacy", title: "Privacy Policy",
+                                caption: "Read how Wattson handles your data", artwork: .privacy,
+                                button: privacyButton, action: #selector(openPrivacyPolicy(_:)), separator: true)
+        tipButton.setAccessibilityLabel("Support Wattson")
+        let tip = actionRow("tip", title: "Support Wattson",
+                            caption: "Leave an optional tip through the App Store", artwork: .tip,
+                            button: tipButton, action: #selector(showTipPanel(_:)))
+        return [feedback, privacy, tip]
+#else
+        tipButton.setAccessibilityLabel("Tip with WeChat")
+        let tip = actionRow("tip", title: "Support Wattson",
+                            caption: "Leave an optional tip for the developer via WeChat", artwork: .tip,
+                            button: tipButton, action: #selector(showTipPanel(_:)))
+        return [feedback, tip]
+#endif
+    }
+
+    @MainActor @objc private func showTipPanel(_ sender: NSButton) {
+        guard let parent = sender.window, parent.attachedSheet == nil else { return }
+#if WATTSON_APP_STORE
+        AppStoreTips.present(from: parent)
+#else
+        let panel = WeChatTipPanel()
+        panel.appearance = parent.appearance
+        parent.beginSheet(panel)
+#endif
     }
 
     private func makeAppearanceSection() -> NSView {
@@ -1713,8 +1871,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         row.addSubview(text)
         row.addSubview(button)
         if let artwork {
-            let icon = GeneralSettingsIconView(artwork: artwork,
-                                               increaseContrast: dependencies.increaseContrast)
+            let icon = GeneralSettingsIconView(artwork: artwork, increaseContrast: dependencies.increaseContrast)
             icon.identifier = NSUserInterfaceItemIdentifier("settings.general.icon.\(identifier)")
             icon.imageScaling = .scaleProportionallyDown
             icon.setAccessibilityElement(false)
@@ -1766,6 +1923,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil, queue: .main
         ) { [weak self] _ in self?.refreshAppearanceControls() }
+#if !WATTSON_APP_STORE
         batteryObserver = NotificationCenter.default.addObserver(
             forName: dependencies.systemBatteryIconDidChange,
             object: nil,
@@ -1775,8 +1933,10 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             let hidden = self.dependencies.systemBatteryIconHidden()
             self.renderObservedBatteryIcon(hidden)
         }
+#endif
     }
 
+#if !WATTSON_APP_STORE
     private func refreshLoginItem() {
         guard !loginMutationInFlight else { return }
         rememberAuthoritativeLoginState(dependencies.loginItemState())
@@ -2227,6 +2387,17 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             DispatchQueue.main.async(execute: operation)
         }
     }
+#else
+    @objc private func openPrivacyPolicy(_ sender: NSButton) {
+        NSWorkspace.shared.open(URL(string: "https://laleoarrow.github.io/battery-monitor/privacy/")!)
+    }
+
+    @objc private func sendFeedback(_ sender: NSButton) {
+        let opened = NSWorkspace.shared.open(WattsonSupport.mailURL)
+        feedbackError.stringValue = opened ? "" : "Couldn’t open Mail. Copy the address above."
+        feedbackError.isHidden = opened
+    }
+#endif
 }
 
 private enum MenuBarIconStyleKeyCommand {
@@ -3216,10 +3387,12 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
     private var separators: [Settings.Module: NSBox] = [:]
     private let rows = ModuleReorderList()
     private let ringMetrics = SettingsAppearancePopupButton(frame: .zero, pullsDown: true)
+#if !WATTSON_APP_STORE
     private let topProcessCount = SettingsAppearancePopupButton()
     private let topProcessesCompact = SettingsAppearancePopupButton()
     private let processWhitelist = SettingsWhitelistButton(title: "Whitelist…", target: nil, action: nil)
     private var whitelistWindowController: ProcessWhitelistWindowController?
+#endif
     var orderDidChange: (() -> Void)?
     private var settingsObserver: NSObjectProtocol?
 
@@ -3231,7 +3404,9 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
     }
 
     deinit {
+#if !WATTSON_APP_STORE
         whitelistWindowController?.close()
+#endif
         if let settingsObserver {
             NotificationCenter.default.removeObserver(settingsObserver)
         }
@@ -3393,6 +3568,9 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
             metricsRow.spacing = 8
             secondary = metricsRow
         } else if module == .topProcesses {
+#if WATTSON_APP_STORE
+            secondary = detail
+#else
             detail.stringValue = "Processes shown"
             topProcessCount.identifier = NSUserInterfaceItemIdentifier("settings.modules.top-process-count")
             topProcessCount.setAccessibilityIdentifier("settings.modules.top-process-count")
@@ -3433,9 +3611,13 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
             countRow.spacing = 6
             countRow.setCustomSpacing(16, after: topProcessCount)
             secondary = countRow
+#endif
         } else {
             secondary = detail
         }
+#if WATTSON_APP_STORE
+        let titleView = primary
+#else
         let titleView: NSView
         if module == .topProcesses {
             processWhitelist.identifier = NSUserInterfaceItemIdentifier("settings.modules.process-whitelist")
@@ -3455,6 +3637,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
         } else {
             titleView = primary
         }
+#endif
         let text = NSStackView(views: [titleView, secondary])
         text.orientation = .vertical
         text.alignment = .leading
@@ -3537,7 +3720,9 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
             if case let .module(module) = change { self.refresh(module) }
             if change == .moduleOrder { self.rows.applySavedOrder() }
             if change == .ringMetrics { self.refresh(.ring) }
+#if !WATTSON_APP_STORE
             if change == .topProcessCount || change == .topProcessesCompact || change == .processWhitelist { self.refresh(.topProcesses) }
+#endif
         }
     }
 
@@ -3560,6 +3745,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
             }
             ringMetrics.isEnabled = Settings.isModuleVisible(module)
         }
+#if !WATTSON_APP_STORE
         if module == .topProcesses {
             topProcessCount.selectItem(withTag: Settings.topProcessCount)
             topProcessCount.isEnabled = Settings.isModuleVisible(module)
@@ -3569,12 +3755,15 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
             processWhitelist.toolTip = "Hide processes matching whitelist rules. \(count) saved \(count == 1 ? "rule" : "rules")."
             processWhitelist.setAccessibilityHelp(processWhitelist.toolTip)
         }
+#endif
     }
 
+#if !WATTSON_APP_STORE
     @objc private func changeTopProcessCount(_ sender: NSPopUpButton) {
         guard let count = sender.selectedItem?.tag else { return }
         Settings.topProcessCount = count
     }
+#endif
 
     @objc private func toggleRingMetric(_ sender: NSMenuItem) {
         guard ringMetrics.isEnabled,
@@ -3594,6 +3783,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
         Settings.ringMetrics = Settings.defaultRingMetrics
     }
 
+#if !WATTSON_APP_STORE
     @objc private func changeTopProcessesCompact(_ sender: NSPopUpButton) {
         guard sender.isEnabled, let tag = sender.selectedItem?.tag, tag == 0 || tag == 1 else { return }
         Settings.topProcessesCompact = tag == 1
@@ -3606,6 +3796,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
         }
         whitelistWindowController?.present(asSheetFor: window)
     }
+#endif
 
     @objc private func restoreDefaultOrder(_ sender: NSButton) {
         Settings.moduleOrder = Settings.Module.allCases

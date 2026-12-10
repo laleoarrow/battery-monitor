@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 import SwiftUI
 
@@ -354,3 +355,4 @@ private struct InteractiveGlassModeView: View {
             })
     }
 }
+#endif

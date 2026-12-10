@@ -60,6 +60,8 @@ class DeveloperRuntimeCleanupTests(unittest.TestCase):
         library.write_text(library.read_text().replace('$HOME', '$FIXTURE_HOME').replace(
             str(local_runtime.LSREGISTER), str(self.bin / 'lsregister')))
         (self.root / "VERSION").write_text("0.0.0\n")
+        (self.root / "docs").mkdir()
+        (self.root / "docs/WeChatSupport.png").write_bytes(b"fixture")
         for folder, names in (
             ("", ("AppIcon.icns",)),
             ("in-app-logo", ("AppLogoColor.png", "AppLogoClearLight.png", "AppLogoClearDark.png")),

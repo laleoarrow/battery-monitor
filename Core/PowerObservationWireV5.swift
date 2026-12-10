@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 import CoreFoundation
 
@@ -690,3 +691,4 @@ private func requiredNullableFiniteDouble(
     }
     return value
 }
+#endif

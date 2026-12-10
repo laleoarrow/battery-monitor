@@ -18,6 +18,7 @@ enum BatteryIcon27 {
     private static let systemAssets: (
         bolt: NSImage, boltMask: NSImage, plug: NSImage, plugMask: NSImage
     )? = {
+#if !WATTSON_APP_STORE
         guard
             let bundle = Bundle(path: "/System/Library/CoreServices/ControlCenter.app"),
             let bolt = bundle.image(forResource: NSImage.Name("battery-bolt-large")),
@@ -26,6 +27,9 @@ enum BatteryIcon27 {
             let plugMask = bundle.image(forResource: NSImage.Name("battery-plug-mask-large"))
         else { return nil }
         return (bolt, boltMask, plug, plugMask)
+#else
+        return nil
+#endif
     }()
 
     static func image(

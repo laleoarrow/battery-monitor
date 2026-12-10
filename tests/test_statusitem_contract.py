@@ -310,15 +310,17 @@ class StatusItemContractTests(unittest.TestCase):
         self.assertIn("interval: 0, repeats: false", self.source)
 
     def test_sampling_interception_is_debug_only_and_precedes_all_hardware_work(self):
-        debug_depth = 0
+        guards = []
         for line in self.source.splitlines():
-            if line.strip() == "#if DEBUG":
-                debug_depth += 1
+            if line.strip().startswith("#if "):
+                guards.append(line.strip() == "#if DEBUG")
+            elif line.strip() == "#else" or line.strip().startswith("#elseif "):
+                guards[-1] = line.strip() == "#elseif DEBUG"
             elif line.strip() == "#endif":
-                debug_depth -= 1
+                guards.pop()
             if "sampleRequestInterceptorForTest" in line or "configureSamplingRequestsForTest" in line:
-                self.assertGreater(debug_depth, 0, line)
-        self.assertEqual(debug_depth, 0)
+                self.assertTrue(any(guards), line)
+        self.assertEqual(guards, [])
         sampling = self.source.split("fileprivate func sampleNow", 1)[1].split(
             "private func finishSample", 1
         )[0]

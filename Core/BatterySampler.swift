@@ -21,18 +21,43 @@ enum BatterySampler {
     }
 
     static func sampleResult() -> SampleResult {
+        var fallback = BatteryTimeFallback()
+        return sampleResult(fallback: &fallback)
+    }
+
+    static func sampleResult(fallback: inout BatteryTimeFallback) -> SampleResult {
         let properties = batteryProperties()
         let result = sampleResult(
             from: properties,
             lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled
         )
+#if !WATTSON_APP_STORE
         guard case var .snapshot(snapshot) = result else { return result }
         let systemReading = BatteryRuntimeEstimate.systemReading()
+#else
+        var systemReading = BatteryRuntimeEstimate.systemReading()
+        var snapshot: PowerSnapshot
+        if case let .snapshot(value) = result {
+            snapshot = value
+        } else {
+            // IOPS can still provide battery status on Macs without registry telemetry.
+            guard let percent = systemReading.percent, let estimate = systemReading.statusOnlyEstimate else {
+                return result
+            }
+            systemReading.timeEstimate = estimate
+            snapshot = PowerSnapshot()
+            snapshot.percent = percent
+            if case .remaining = estimate { snapshot.plugged = false } else { snapshot.plugged = true }
+            snapshot.hasPowerReading = false
+            snapshot.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+#endif
         snapshot.percent = systemReading.percent ?? snapshot.percent
         snapshot.systemChargingState = systemReading.chargingState
+#if !WATTSON_APP_STORE
         snapshot.batteryHealthPercent = SystemBatteryHealth.shared.currentPercent()
         snapshot.hasConnectedUSBDevice = USBDeviceConnectionReader.hasExternalDevice()
-        var fallback = BatteryTimeFallback()
+#endif
         return .snapshot(fallback.applying(
             to: snapshot, properties: properties ?? [:],
             systemEstimate: systemReading.timeEstimate,

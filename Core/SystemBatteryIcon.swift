@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 /// Owns the single lane used for privileged settings requests. Keeping socket
@@ -480,3 +481,4 @@ enum SystemBatteryIconController {
     }
 #endif
 }
+#endif

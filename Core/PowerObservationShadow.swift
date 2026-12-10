@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 struct LegacyVisiblePower: Codable, Equatable, Sendable {
@@ -66,3 +67,4 @@ struct PowerObservationShadowEvaluator {
         )
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import CoreFoundation
 import Foundation
 import IOKit
@@ -36,3 +37,4 @@ enum USBDeviceConnectionReader {
         return number.doubleValue == 0 || number.doubleValue == 5
     }
 }
+#endif

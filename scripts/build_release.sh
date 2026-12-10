@@ -116,6 +116,7 @@ verify_universal_binary "$BUILT_HELPER_EXECUTABLE"
 /usr/bin/ditto --noextattr --noqtn "$BUILT_APP_EXECUTABLE" "$APP_EXECUTABLE"
 /usr/bin/ditto --noextattr --noqtn "$BUILT_HELPER_EXECUTABLE" "$HELPER_EXECUTABLE"
 /bin/cp "$ROOT_DIR/Packaging/AppInfo.plist" "$APP_DIR/Contents/Info.plist"
+/bin/cp "$ROOT_DIR/docs/WeChatSupport.png" "$APP_DIR/Contents/Resources/"
 /bin/cp "$ROOT_DIR/design/icon/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 /usr/bin/sips -s format png "$ROOT_DIR/design/icon/AppIcon.icns" \
     --out "$APP_DIR/Contents/Resources/AppIconSettings.png" >/dev/null

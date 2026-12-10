@@ -4,6 +4,7 @@ import AppKit
 /// Settings window. Dock presentation is opt-in and applied only at launch.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var onDockReopen: (() -> Void)?
+#if !WATTSON_APP_STORE
     private let launchUpdateCheck = UpdateLaunchController(
         shouldCheck: { Settings.checksForUpdatesOnLaunch },
         check: { UpdateChecker.shared.check(completion: $0) },
@@ -21,11 +22,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
     )
+#endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ProcessInfo.processInfo.disableAutomaticTermination("Wattson keeps a live power monitor in the menu bar.")
         applyDockIconAtLaunch()
+#if !WATTSON_APP_STORE
         launchUpdateCheck.start()
+#else
+        AppStoreTips.start()
+#endif
     }
 
     private func applyDockIconAtLaunch() {

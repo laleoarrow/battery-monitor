@@ -1,0 +1,77 @@
+{
+  "identifier": "99BA824E-CE0A-4187-9CA9-AFFD84B98EC4",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "6.00",
+      "familyShareable": false,
+      "internalID": "1010101001",
+      "localizations": [
+        {
+          "description": "An optional one-time tip for the developer.",
+          "displayName": "Small Tip",
+          "locale": "en_US"
+        },
+        {
+          "description": "自愿一次性支持开发者。",
+          "displayName": "小额支持",
+          "locale": "zh_CN"
+        }
+      ],
+      "productID": "wattson.tip.small",
+      "referenceName": "Wattson Small Tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "18.00",
+      "familyShareable": false,
+      "internalID": "1010101002",
+      "localizations": [
+        {
+          "description": "An optional one-time tip for the developer.",
+          "displayName": "Medium Tip",
+          "locale": "en_US"
+        },
+        {
+          "description": "自愿一次性支持开发者。",
+          "displayName": "中额支持",
+          "locale": "zh_CN"
+        }
+      ],
+      "productID": "wattson.tip.medium",
+      "referenceName": "Wattson Medium Tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "38.00",
+      "familyShareable": false,
+      "internalID": "1010101003",
+      "localizations": [
+        {
+          "description": "An optional one-time tip for the developer.",
+          "displayName": "Large Tip",
+          "locale": "en_US"
+        },
+        {
+          "description": "自愿一次性支持开发者。",
+          "displayName": "大额支持",
+          "locale": "zh_CN"
+        }
+      ],
+      "productID": "wattson.tip.large",
+      "referenceName": "Wattson Large Tip",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "zh_CN",
+    "_storefront": "CHN",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

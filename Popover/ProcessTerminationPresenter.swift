@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 /// Keeps a confirmed process identity independent of the live, reordering list.
@@ -99,3 +100,4 @@ final class ProcessTerminationPresenter {
         }
     }
 }
+#endif

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="#E9E9E9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<title>Wattson Privacy Policy</title>
+<defs>
+<linearGradient id="shield" gradientUnits="userSpaceOnUse" x1="12" y1="3" x2="12" y2="21">
+<stop offset="0" stop-color="#0A84FF" stop-opacity="0.02"/>
+<stop offset="1" stop-color="#0A84FF" stop-opacity="0.24"/>
+</linearGradient>
+</defs>
+<path d="M 12 2.6 C 14.6 4.3 17 5 19.8 5.5 L 19.8 10.3 C 19.8 15.8 16.3 19.2 12 21.4 C 7.7 19.2 4.2 15.8 4.2 10.3 L 4.2 5.5 C 7 5 9.4 4.3 12 2.6 Z" fill="url(#shield)" data-decorative="true"/>
+<path d="M 12 2.6 C 14.6 4.3 17 5 19.8 5.5 L 19.8 10.3 C 19.8 15.8 16.3 19.2 12 21.4 C 7.7 19.2 4.2 15.8 4.2 10.3 L 4.2 5.5 C 7 5 9.4 4.3 12 2.6 Z" stroke="currentColor" stroke-width="1.25"/>
+<circle cx="12" cy="10.4" r="1.8" fill="#0A84FF"/>
+<path d="M 12 11.7 L 12 14.8" stroke="#0A84FF" stroke-width="1.45"/>
+</svg>

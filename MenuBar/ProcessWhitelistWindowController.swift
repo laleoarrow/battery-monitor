@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 private final class ProcessWhitelistPanel: NSPanel {
@@ -245,3 +246,4 @@ final class ProcessWhitelistWindowController: NSWindowController, NSTableViewDat
         return label
     }
 }
+#endif

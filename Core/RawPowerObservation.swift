@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 // MARK: - Open string identifiers
@@ -3311,3 +3312,4 @@ extension RawPowerObservation {
         try container.encode(evidence, forKey: .evidence)
     }
 }
+#endif

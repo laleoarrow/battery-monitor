@@ -26,17 +26,23 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     fileprivate var popoverForTest: NSPopover { popover }
 #endif
     private let content = PopoverContentViewController()
+#if !WATTSON_APP_STORE
     private let processTerminationPresenter = ProcessTerminationPresenter()
+#endif
     private var glassPanel: GlassPopoverPanel?
     private var usingGlassPanel = false
     private var presentationGeneration: UInt = 0
     private var visibilityHandler: ((Bool) -> Void)?
     private var settingsHandler: (() -> Void)?
+#if !WATTSON_APP_STORE
     private var processTerminationIntentHandler: (() -> Void)?
+#endif
     private var latestPresentation: Presentation?
+#if !WATTSON_APP_STORE
     private var latestTopProcesses: TopProcessesState = .loading
     private var latestSystemBatteryIconHidden: Bool?
     private var latestSystemBatteryIconReadStatus: SystemBatteryIconReadStatus = .notRequested
+#endif
     private var displayOptionsObserver: NSObjectProtocol?
     private var screenParametersObserver: NSObjectProtocol?
     private var appearanceObserver: NSObjectProtocol?
@@ -77,9 +83,11 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         content.setSettingsHandler { [weak self] in
             self?.closeBeforePresentingSettings()
         }
+#if !WATTSON_APP_STORE
         content.forceQuitProcessHandler = { [weak self] process in
             self?.confirmForceQuit(process)
         }
+#endif
         displayOptionsObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: NSWorkspace.shared,
@@ -168,6 +176,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         applyLatestPresentation()
     }
 
+#if !WATTSON_APP_STORE
     func setModeSelectHandler(
         _ handler: @escaping (EnergyMode, @escaping (EnergyMode?) -> Void) -> Void
     ) {
@@ -185,6 +194,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     ) {
         content.setSystemBatteryIconToggleHandler(handler)
     }
+#endif
 
     @MainActor func startCoffee() {
         let controller = CoffeeController()
@@ -194,6 +204,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
 
     /// Automatic assertions can be live before the first usable battery sample.
     func startupCoffeeMenu() -> NSMenu? {
+#if !WATTSON_APP_STORE
         guard latestPresentation == nil, Settings.coffeeAutomaticMode != .off else { return nil }
         let state = content.coffeeView.state
         let status = state.failed ? "Failed · Retrying" : (state.isActive ? "Active" : "Inactive")
@@ -201,12 +212,36 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         menu.insertItem(.separator(), at: 0)
         menu.insertItem(withTitle: "Keep Awake · \(status)", action: nil, keyEquivalent: "", at: 0).isEnabled = false
         return menu
+#else
+        guard latestPresentation == nil else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(withTitle: "No internal battery reading", action: nil, keyEquivalent: "").isEnabled = false
+        menu.addItem(.separator())
+        let coffee = content.coffeeView
+        let state = coffee.state
+        let status = state.failed ? "Retrying" : (state.isActive ? "Active" : "Inactive")
+        let manual = menu.addItem(withTitle: "Keep Awake · \(status)", action: nil, keyEquivalent: "")
+        manual.submenu = coffee.durationMenu()
+        manual.isEnabled = state.availability == .ready
+        let automatic = menu.addItem(withTitle: "Automatic Keep Awake", action: nil, keyEquivalent: "")
+        automatic.submenu = coffee.applicationMenu()
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(openStartupSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Quit Wattson", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        return menu
+#endif
     }
+
+#if WATTSON_APP_STORE
+    @objc private func openStartupSettings() { settingsHandler?() }
+#endif
 
     func setSettingsHandler(_ handler: @escaping () -> Void) {
         settingsHandler = handler
     }
 
+#if !WATTSON_APP_STORE
     func updateSystemBatteryIconState(
         _ hidden: Bool?, readStatus: SystemBatteryIconReadStatus = .ready
     ) {
@@ -215,6 +250,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         guard wantsOpen || hostIsShown else { return }
         content.updateSystemBatteryIconState(hidden, readStatus: readStatus)
     }
+#endif
 
     func toggle(relativeTo button: NSStatusBarButton) {
         wantsOpen ? close() : open(relativeTo: button)
@@ -243,9 +279,11 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         // Prime every module with the newest cached telemetry before AppKit
         // captures the first frame. This replaces hidden periodic rendering
         // without introducing a stale flash on open.
+#if !WATTSON_APP_STORE
         content.updateSystemBatteryIconState(
             latestSystemBatteryIconHidden, readStatus: latestSystemBatteryIconReadStatus
         )
+#endif
         applyLatestPresentation()
         // A newly visible/hidden module can change the natural height while
         // priming cached data. Resolve the final viewport before hosting it.
@@ -285,19 +323,23 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             playEntranceAnimation(reduceMotion: reduceMotion)
         }
         presentationGeneration &+= 1
+#if !WATTSON_APP_STORE
         let generation = presentationGeneration
+#endif
         wantsOpen = true
         if skipExternalRefreshes {
             startWatchingForOutsideClicks()
             visibilityHandler?(true)
             return
         }
+#if !WATTSON_APP_STORE
         LoginItemController.refresh()
         EnergyModeController.refreshFromHelper { [weak self] refreshed in
             guard refreshed, self?.wantsOpen == true,
                   self?.presentationGeneration == generation else { return }
             self?.content.refreshEnergyModeState()
         }
+#endif
         startWatchingForOutsideClicks()
         visibilityHandler?(true)
     }
@@ -370,7 +412,9 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     }
 
     private func applyLatestPresentation() {
+#if !WATTSON_APP_STORE
         content.updateTopProcesses(latestTopProcesses)
+#endif
         guard let latestPresentation else { return }
         content.update(
             snapshot: latestPresentation.snapshot,
@@ -414,6 +458,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+#if !WATTSON_APP_STORE
     private func confirmForceQuit(_ process: EnergyProcess) {
         guard wantsOpen, !processTerminationPresenter.isBusy,
               process.terminationIdentity != nil else { return }
@@ -428,14 +473,17 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             self.processTerminationPresenter.request(process)
         }
     }
+#endif
 
     func onVisibilityChange(_ handler: @escaping (Bool) -> Void) {
         visibilityHandler = handler
     }
 
+#if !WATTSON_APP_STORE
     func onProcessTerminationIntent(_ handler: @escaping () -> Void) {
         processTerminationIntentHandler = handler
     }
+#endif
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
         shouldCloseClassicPopover(popover, primaryAnchorPress: isCurrentPrimaryAnchorPress())
@@ -713,7 +761,9 @@ extension PopoverController {
     }
 
     var cachedPercentForTest: Int? { latestPresentation?.snapshot.percent }
+#if !WATTSON_APP_STORE
     var cachedSystemBatteryIconStateForTest: Bool? { latestSystemBatteryIconHidden }
+#endif
     var footerUpdateCountForTest: Int { content.footerUpdateCountForTest }
 
     func playEntranceAnimationForTest(reduceMotion: Bool) {

@@ -41,6 +41,7 @@ final class PopoverPreviewWindowController: NSWindowController {
             peak: history.max() ?? snapshot.totalInputW,
             degraded: false
         )
+#if !WATTSON_APP_STORE
         content.updateTopProcesses(.ready([
             EnergyProcess(pid: 101, name: "Safari", energyImpact: 24.8, cpuPercent: 20.8, idleWakeupsPerSecond: 80),
             EnergyProcess(pid: 102, name: "WindowServer", energyImpact: 12.3, cpuPercent: 11.3, idleWakeupsPerSecond: 20),
@@ -49,6 +50,7 @@ final class PopoverPreviewWindowController: NSWindowController {
         content.setModeSelectHandler { mode, completion in completion(mode) }
         content.setSystemBatteryIconToggleHandler { _, completion in completion(true) }
         content.updateSystemBatteryIconState(false)
+#endif
         content.setAnimationsEnabled(true)
         panel.center()
     }

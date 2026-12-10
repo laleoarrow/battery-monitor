@@ -150,7 +150,7 @@ lines = [
     "// Regenerate with: python3 design/settings/module-icons-vector/generate-swift.py",
     "import AppKit", "", "enum ModuleIconArtwork {",
     "    enum SidebarIcon: CaseIterable { case general, display, modules }", "",
-    "    enum GeneralIcon: CaseIterable { case login, battery, update, automatic, feedback }", "",
+    "    enum GeneralIcon: CaseIterable { case login, battery, update, automatic, feedback, tip, privacy }", "",
     "    enum PowerIcon: CaseIterable { case adapter, disconnected, system, battery, charging, clock }", "",
     "    static func image(for module: Settings.Module, side: CGFloat, ink: NSColor,",
     "                      accent: NSColor, increasedContrast: Bool) -> NSImage {",
@@ -194,7 +194,7 @@ lines.extend([
     "            let contrastScale: CGFloat = increasedContrast ? 1.2 : 1",
     "            switch icon {",
 ])
-emit_cases(lines, ASSETS.parent / "general-icons-vector", ("login", "battery", "update", "automatic", "feedback"))
+emit_cases(lines, ASSETS.parent / "general-icons-vector", ("login", "battery", "update", "automatic", "feedback", "tip", "privacy"))
 lines.extend(["            }", "            return true", "        }", "        image.isTemplate = false", "        return image", "    }", ""])
 lines.extend([
     "    static func powerImage(for icon: PowerIcon, side: CGFloat, inset: CGFloat = 0,",

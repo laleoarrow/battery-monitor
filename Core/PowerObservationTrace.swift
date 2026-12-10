@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 // MARK: - Trace schema
@@ -779,3 +780,4 @@ extension PowerObservationTraceFooter {
         )
     }
 }
+#endif

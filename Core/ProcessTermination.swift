@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import CoreFoundation
 import Foundation
 import Darwin
@@ -77,3 +78,4 @@ extension HelperClient {
         ProcessTerminationClient(transport: UnixSocketPowerObservationTransport()).forceQuitProcess(identity)
     }
 }
+#endif

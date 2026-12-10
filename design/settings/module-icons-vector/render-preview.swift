@@ -95,7 +95,7 @@ import AppKit
         try png.write(to: destination.appendingPathComponent("sidebar-vector-preview.png"), options: .atomic)
     }
     static func renderGeneral(to destination: URL) throws {
-        let width = 1400, height = 660
+        let width = ModuleIconArtwork.GeneralIcon.allCases.count * 280, height = 660
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
                                       bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                       isPlanar: false, colorSpaceName: .deviceRGB,
@@ -104,7 +104,8 @@ import AppKit
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         defer { NSGraphicsContext.restoreGraphicsState() }
-        let names = ["Launch at Login", "System Battery Icon", "Check for Updates", "Automatic Updates", "Send Feedback"]
+        let names = ["Launch at Login", "System Battery Icon", "Check for Updates", "Automatic Updates",
+                     "Send Feedback", "Support Wattson", "Privacy Policy"]
         for (row, dark) in [true, false].enumerated() {
             let y: CGFloat = CGFloat(1 - row) * 330
             let background = dark ? NSColor(srgbRed: 0.12, green: 0.125, blue: 0.135, alpha: 1)

@@ -95,6 +95,30 @@ final class BatteryRuntimeEstimateTests: XCTestCase {
         XCTAssertEqual(BatteryRuntimeEstimate.estimate(from: [source]), .full)
     }
 
+    func testStatusOnlyReadingKeepsExplicitFullChargeWhenChargingFlagIsMissing() {
+        var source = powerSource(charging: true, minutes: nil)
+        source["Current Capacity"] = 99
+        source["Max Capacity"] = 100
+        source["Is Charged"] = true
+        source["Is Charging"] = nil
+        let reading = BatteryRuntimeEstimate.reading(from: [source])
+        XCTAssertNil(reading.timeEstimate)
+        XCTAssertEqual(reading.statusOnlyEstimate, .full)
+        XCTAssertEqual(reading.percent, 99)
+
+        for invalid: Any in [true, "false", 2] {
+            source["Is Charging"] = invalid
+            XCTAssertNil(BatteryRuntimeEstimate.reading(from: [source]).statusOnlyEstimate)
+        }
+        source["Is Charging"] = nil
+        source["Power Source State"] = "Battery Power"
+        XCTAssertNil(BatteryRuntimeEstimate.reading(from: [source]).statusOnlyEstimate)
+        source["Power Source State"] = "AC Power"
+        source["Is Charged"] = nil
+        source["Current Capacity"] = 100
+        XCTAssertNil(BatteryRuntimeEstimate.reading(from: [source]).statusOnlyEstimate)
+    }
+
     func testApplyingReadsOnceAndReplacesEachPreviousDirection() {
         var snapshot = PowerSnapshot(percent: 80, batteryW: -12, batteryTimeEstimate: .remaining(125))
         var reads = 0

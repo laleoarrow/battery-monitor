@@ -2,6 +2,7 @@ import AppKit
 import IOKit.ps
 import os
 
+#if !WATTSON_APP_STORE
 /// Tracks the optimistic two-state right-click gesture. The generation is the
 /// request identity: comparing only the target mode is ABA-prone after three
 /// fast toggles (Low → Auto → Low).
@@ -23,6 +24,7 @@ struct RightClickModeSequence {
         return true
     }
 }
+#endif
 
 struct StatusButtonPresentation: Equatable {
     let title: String
@@ -62,12 +64,17 @@ struct StartupAvailabilityReducer {
     mutating func start(_ result: BatterySampler.SampleResult) -> Plan {
         switch result {
         case .absent:
+#if !WATTSON_APP_STORE
             hasUsableSnapshot = false
             isDegraded = false
             return Plan(
                 shouldTerminate: true, shouldRetry: false,
                 snapshot: nil, shouldRecordHistory: false
             )
+#else
+            // A desktop Mac can still run Keep Awake and open Settings.
+            return start(.temporarilyUnavailable)
+#endif
         case .temporarilyUnavailable:
             hasUsableSnapshot = false
             isDegraded = true
@@ -76,7 +83,9 @@ struct StartupAvailabilityReducer {
                 snapshot: nil, shouldRecordHistory: false
             )
         case let .snapshot(snapshot):
+#if !WATTSON_APP_STORE
             guard snapshot.hasPowerReading else { return start(.temporarilyUnavailable) }
+#endif
             return accept(snapshot, recordHistory: true)
         }
     }
@@ -85,7 +94,10 @@ struct StartupAvailabilityReducer {
         _ snapshot: PowerSnapshot?,
         recordHistory: Bool
     ) -> Plan {
-        guard let snapshot, snapshot.hasPowerReading else {
+#if !WATTSON_APP_STORE
+        let snapshot = snapshot.flatMap { $0.hasPowerReading ? $0 : nil }
+#endif
+        guard let snapshot else {
             isDegraded = true
             return Plan(
                 shouldTerminate: false, shouldRetry: false,
@@ -103,7 +115,7 @@ struct StartupAvailabilityReducer {
         isDegraded = false
         return Plan(
             shouldTerminate: false, shouldRetry: false,
-            snapshot: snapshot, shouldRecordHistory: recordHistory
+            snapshot: snapshot, shouldRecordHistory: recordHistory && snapshot.hasPowerReading
         )
     }
 }
@@ -225,20 +237,26 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = PopoverController()
     private lazy var settingsWindowController: SettingsWindowController = {
+#if !WATTSON_APP_STORE
         var dependencies = SettingsWindowDependencies.live
         dependencies.feedbackSnapshot = { [weak self] in
             guard let self, self.hasUsableSnapshot else { return nil }
             return self.snapshot
         }
         dependencies.feedbackReadingIsStale = { [weak self] in self?.isDegraded ?? true }
+#else
+        let dependencies = SettingsWindowDependencies.live
+#endif
         return SettingsWindowController(dependencies: dependencies)
     }()
     private let history = PowerHistory()
+#if !WATTSON_APP_STORE
     private lazy var topProcessesMonitor: TopProcessesMonitor = {
         let monitor = TopProcessesMonitor()
         monitor.onUpdate = { [weak self] state in self?.popover.updateTopProcesses(state) }
         return monitor
     }()
+#endif
     private let samplingQueue = DispatchQueue(
         label: "com.leoarrow.wattson.sampler",
         qos: .userInitiated
@@ -252,7 +270,9 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
     private var powerSourceRunLoopSource: CFRunLoopSource?
     private var energyModeObserver: NSObjectProtocol?
     private var settingsObserver: NSObjectProtocol?
+#if !WATTSON_APP_STORE
     private var systemBatteryIconObserver: NSObjectProtocol?
+#endif
     private var wakeObserver: NSObjectProtocol?
     private var started = false
     private var startupAvailability = StartupAvailabilityReducer()
@@ -263,7 +283,9 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         PowerObservationRuntimeEvent = .normal
     private var pressed = false
     private var clickRouter = ClickRouter()
+#if !WATTSON_APP_STORE
     private var rightClickModes = RightClickModeSequence()
+#endif
     private var renderedStatusIconKey: BatteryIcon.RenderKey?
     private var renderedStatusButtonPresentation: StatusButtonPresentation?
 #if DEBUG
@@ -295,6 +317,7 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         popover.onVisibilityChange { [weak self] shown in
             shown ? self?.startDisplayClock() : self?.stopDisplayClock()
         }
+#if !WATTSON_APP_STORE
         popover.onProcessTerminationIntent { [weak self] in
             self?.topProcessesMonitor.setActive(false)
             self?.topProcessesMonitor.invalidate()
@@ -313,12 +336,19 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             }
             self.applySystemBatteryIconHidden(hidden, completion: completion)
         }
+#endif
         wireSettingsPresentation()
         installMainMenuIfNeeded()
 
+#if !WATTSON_APP_STORE
         energyModeObserver = EnergyModeController.observe {
             [weak self] _ in self?.refreshPresentation()
         }
+#else
+        energyModeObserver = NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main
+        ) { [weak self] _ in self?.refreshStatusItem() }
+#endif
         settingsObserver = NotificationCenter.default.addObserver(
             forName: Settings.didChange, object: nil, queue: .main
         ) { [weak self] notification in
@@ -327,15 +357,19 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
                 self?.refreshStatusItem()
             case .coffeeConfiguration:
                 if self?.hasUsableSnapshot == false { self?.refreshStatusItem() }
+#if !WATTSON_APP_STORE
             case .module(.topProcesses):
                 self?.refreshTopProcessesMonitoring()
+#endif
             case .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .checkForUpdatesOnLaunch, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .inAppLogoStyle, .dockIconStyle, .scrollbarStyle:
                 break
             case nil:
                 self?.refreshPresentation()
             }
         }
+#if !WATTSON_APP_STORE
         installSystemBatteryIconObservationIfNeeded()
+#endif
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -345,9 +379,11 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             self.history.reset()
             self.samplingCadence.resetHistory(at: ProcessInfo.processInfo.systemUptime)
             self.scheduleSamplingClock()
+#if !WATTSON_APP_STORE
             self.topProcessesMonitor.setActive(false)
             self.topProcessesMonitor.invalidate()
             self.refreshTopProcessesMonitoring()
+#endif
             _ = self.startupAvailability.finish(nil, recordHistory: false)
             self.refreshPresentation()
             self.sampleNow(
@@ -360,7 +396,9 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         startEventDrivenUpdates()
         samplingCadence.resetHistory(at: ProcessInfo.processInfo.systemUptime)
         scheduleSamplingClock()
+#if !WATTSON_APP_STORE
         LoginItemController.refresh()
+#endif
         refreshPresentation()
         if startupPlan.shouldRetry {
             sampleNow(recordHistory: false, requiresFreshFollowUp: true)
@@ -379,9 +417,11 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         if let settingsObserver {
             NotificationCenter.default.removeObserver(settingsObserver)
         }
+#if !WATTSON_APP_STORE
         if let systemBatteryIconObserver {
             NotificationCenter.default.removeObserver(systemBatteryIconObserver)
         }
+#endif
         if let wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
         }
@@ -539,25 +579,34 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
                     }
                     continue
                 }
+#if !WATTSON_APP_STORE
                 let opening = !popover.isOpen
+#endif
                 refreshStatusItem()
                 popover.toggle(relativeTo: button)
+#if !WATTSON_APP_STORE
                 // A cold launchd helper can miss the frame budget. Show first,
                 // then fetch the setting without holding AppKit's event loop.
                 if opening { refreshSystemBatteryIconState() }
+#endif
             case .secondary:
                 pressed = false
                 refreshStatusItem()
+#if !WATTSON_APP_STORE
                 let request = rightClickModes.next(current: EnergyModeController.current)
                 applyEnergyMode(request.mode) { [weak self] landedMode in
                     guard let self,
                           self.rightClickModes.finish(generation: request.generation) else { return }
                     self.confirmToggle(success: landedMode == request.mode)
                 }
+#else
+                showSettings()
+#endif
             }
         }
     }
 
+#if !WATTSON_APP_STORE
     /// The popover's selector settles immediately; helper wake-up, `pmset`, and
     /// authoritative readback happen off the AppKit thread. Right-click uses
     /// this same path so it cannot overtake an in-flight popover write.
@@ -629,12 +678,14 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             completion(succeeded)
         }
     }
+#endif
 
     private func noBattery() {
         NSStatusBar.system.removeStatusItem(statusItem)
         NSApp.terminate(nil)
     }
 
+#if !WATTSON_APP_STORE
     private func confirmToggle(success: Bool) {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             refreshPresentation()
@@ -652,6 +703,7 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
         layer.add(squeeze, forKey: "confirmToggle")
         refreshPresentation()
     }
+#endif
 
     // MARK: - Clocks
 
@@ -681,7 +733,9 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
                 at: ProcessInfo.processInfo.systemUptime
             )
             self.sampleNow(recordHistory: recordHistory)
+#if !WATTSON_APP_STORE
             self.topProcessesMonitor.refreshIfNeeded()
+#endif
             self.scheduleSamplingClock()
         }
         timer.tolerance = samplingCadence.tolerance
@@ -716,9 +770,11 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
     }
 
     private func refreshTopProcessesMonitoring() {
+#if !WATTSON_APP_STORE
         topProcessesMonitor.setActive(
             samplingCadence.displayIsActive && Settings.isModuleVisible(.topProcesses)
         )
+#endif
     }
 
     fileprivate func sampleNow(
@@ -800,6 +856,7 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
     private func refreshStatusItem() {
         guard let button = statusItem.button else { return }
         guard hasUsableSnapshot else {
+#if !WATTSON_APP_STORE
             button.image = nil
             button.imagePosition = .noImage
             button.title = "—"
@@ -807,6 +864,14 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             button.toolTip = Settings.coffeeAutomaticMode == .off
                 ? "Wattson — waiting for battery readings"
                 : "Wattson — waiting for battery readings. Click to manage Keep Awake."
+#else
+            if button.image == nil {
+                button.image = NSImage(systemSymbolName: "bolt.circle", accessibilityDescription: "Wattson")
+                button.imagePosition = .imageOnly
+                button.title = button.image == nil ? "Wattson" : ""
+            }
+            button.toolTip = "Wattson — no internal battery reading. Click for Keep Awake and Settings."
+#endif
             if renderedStatusButtonPresentation?.accessibilityLabel != nil {
                 button.setAccessibilityLabel(nil)
             }
@@ -815,9 +880,17 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             return
         }
         if renderedStatusButtonPresentation == nil {
+#if !WATTSON_APP_STORE
             button.toolTip = "Wattson — click for power flow; right-click to toggle Low Power Mode"
+#else
+            button.toolTip = "Wattson — click for power details, right-click for Settings"
+#endif
         }
+#if !WATTSON_APP_STORE
         let mode = EnergyModeController.current
+#else
+        let mode: EnergyMode = ProcessInfo.processInfo.isLowPowerModeEnabled ? .low : .auto
+#endif
         let iconStyle = Settings.menuBarIconStyle
         let showsPercentage = Settings.showsMenuBarPercentage
         let key = BatteryIcon.renderKey(
@@ -885,14 +958,18 @@ extension StatusItemController {
 
     func wireSettingsPresentationForTest() { wireSettingsPresentation() }
     func installMainMenuForTest() { installMainMenuIfNeeded() }
+#if !WATTSON_APP_STORE
     func beginSystemBatteryIconObservationForTest() {
         installSystemBatteryIconObservationIfNeeded()
     }
+#endif
 
     var settingsWindowForTest: NSWindow? { settingsWindowController.window }
+#if !WATTSON_APP_STORE
     var presentedSystemBatteryIconHiddenForTest: Bool? {
         popover.cachedSystemBatteryIconStateForTest
     }
+#endif
     var popoverIsOpenForTest: Bool { popover.isOpen }
     var popoverIsWatchingOutsideClicksForTest: Bool { popover.isWatchingOutsideClicks }
     var displayClockIsRunningForTest: Bool {

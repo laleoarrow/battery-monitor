@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import CoreFoundation
 import Foundation
 
@@ -999,3 +1000,4 @@ struct SystemAppleSmartBatteryPowerRawSnapshotReader:
 #endif
     }
 }
+#endif

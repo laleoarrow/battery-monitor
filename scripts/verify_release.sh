@@ -71,7 +71,7 @@ verify_app_bundle() {
         || fail "app version does not match VERSION: $app_dir"
     [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app_dir/Contents/Info.plist")" == "$MIN_MACOS_VERSION" ]] \
         || fail "Info.plist has the wrong minimum macOS version: $app_dir"
-    for icon_resource in AppIcon.icns AppIconSettings.png Assets.car WattsonGlass.icns \
+    for icon_resource in AppIcon.icns AppIconSettings.png Assets.car WattsonGlass.icns WeChatSupport.png \
         AppLogoColor.png AppLogoClearLight.png AppLogoClearDark.png \
         AppDockLogoColor.png AppDockLogoClearLight.png AppDockLogoClearDark.png; do
         [[ -f "$app_dir/Contents/Resources/$icon_resource" \

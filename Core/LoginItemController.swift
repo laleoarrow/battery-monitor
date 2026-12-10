@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 enum LoginItemState: Equatable {
@@ -289,3 +290,4 @@ enum LoginItemController {
     }
 #endif
 }
+#endif

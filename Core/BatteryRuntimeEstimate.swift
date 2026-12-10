@@ -4,6 +4,12 @@ import IOKit.ps
 struct SystemBatteryReading {
     var percent: Int? = nil
     var timeEstimate: BatteryTimeEstimate? = nil
+    var chargedOnACWithoutChargingFlag = false
+
+    /// A partial IOPS description can report full charge without a time or charging flag.
+    var statusOnlyEstimate: BatteryTimeEstimate? {
+        timeEstimate ?? (chargedOnACWithoutChargingFlag ? .full : nil)
+    }
 
     var chargingState: BatteryChargingState? {
         switch timeEstimate {
@@ -70,7 +76,10 @@ enum BatteryRuntimeEstimate {
                 currentCapacity: battery?[kIOPSCurrentCapacityKey],
                 maxCapacity: battery?[kIOPSMaxCapacityKey]
             ),
-            timeEstimate: estimate(from: descriptions)
+            timeEstimate: estimate(from: descriptions),
+            chargedOnACWithoutChargingFlag: battery?[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
+                && battery?[kIOPSIsChargingKey] == nil
+                && BatterySampler.optionalBoolValue(battery?[kIOPSIsChargedKey]) == true
         )
     }
 

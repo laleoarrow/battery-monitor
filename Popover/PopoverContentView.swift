@@ -47,7 +47,7 @@ final class PopoverHeaderView: PopoverSection {
     }
 
     func update(snapshot: PowerSnapshot, degraded: Bool) {
-        total.stringValue = String(format: "%.1f", snapshot.totalInputW)
+        total.stringValue = snapshot.hasPowerReading ? String(format: "%.1f", snapshot.totalInputW) : "—"
         if degraded {
             state.stringValue = "Read Failed · Last Reading"
             state.textColor = PopoverStyle.red
@@ -322,6 +322,7 @@ final class PopoverButton: NSButton {
     }
 }
 
+#if !WATTSON_APP_STORE
 /// Three-position mode control and access to the quick settings menu.
 ///
 /// The tactile 2A slider remains the baseline presentation. Classic Reduce
@@ -727,6 +728,32 @@ final class PopoverFooterView: PopoverSection {
     }
 #endif
 }
+#else
+final class PopoverFooterView: PopoverSection {
+    static let preferredHeight: CGFloat = 52
+    var onShowMenu: ((NSView) -> Void)?
+    private let settingsButton = PopoverButton()
+
+    init() {
+        super.init(height: Self.preferredHeight)
+        settingsButton.title = "Modules & Settings"
+        settingsButton.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+        settingsButton.imagePosition = .imageLeading
+        settingsButton.bezelStyle = .rounded
+        settingsButton.target = self
+        settingsButton.action = #selector(showMenu)
+        settingsButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(settingsButton)
+        NSLayoutConstraint.activate([
+            settingsButton.centerXAnchor.constraint(equalTo: centerXAnchor),
+            settingsButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    @objc private func showMenu() { onShowMenu?(settingsButton) }
+}
+#endif
 
 private final class PopoverSurfaceView: NSView {
     var appearanceDidChange: (() -> Void)?
@@ -877,10 +904,12 @@ final class PopoverContentViewController: NSViewController {
     private let ringView = RingGaugeView()
     private let laneView = LaneView()
     private let historyView = HistoryView()
-    private let topProcessesView = TopProcessesView()
     let coffeeView = CoffeeView()
+#if !WATTSON_APP_STORE
+    private let topProcessesView = TopProcessesView()
     private var topProcessesHeight: NSLayoutConstraint?
     private var latestTopProcesses: TopProcessesState = .loading
+#endif
     private let footer = PopoverFooterView()
 
     private var moduleVisibility: [PopoverModule: Bool] = [:]
@@ -891,6 +920,7 @@ final class PopoverContentViewController: NSViewController {
     private var latestHistory: [Double] = []
     private var latestPeak: Double = 0
     private var latestHistoryTiming: HistoryChartTiming?
+#if !WATTSON_APP_STORE
     private var systemBatteryIconHidden: Bool?
     private var systemBatteryIconReadStatus: SystemBatteryIconReadStatus = .notRequested
     private var systemBatteryIconUpdateInFlight = false
@@ -901,6 +931,7 @@ final class PopoverContentViewController: NSViewController {
     private var modeSelectHandler: ((EnergyMode, @escaping (EnergyMode?) -> Void) -> Void)?
     private var systemBatteryIconToggleHandler:
         ((Bool, @escaping (Bool) -> Void) -> Void)?
+#endif
     private var settingsHandler: (() -> Void)?
     private var settingsObserver: NSObjectProtocol?
     private var displayOptionsObserver: NSObjectProtocol?
@@ -909,9 +940,11 @@ final class PopoverContentViewController: NSViewController {
     private(set) var footerUpdateCountForTest = 0
 #endif
     var heightDidChange: ((CGFloat) -> Void)?
+#if !WATTSON_APP_STORE
     var forceQuitProcessHandler: ((EnergyProcess) -> Void)? {
         didSet { topProcessesView.forceQuitHandler = forceQuitProcessHandler }
     }
+#endif
 
     deinit {
         if let settingsObserver {
@@ -964,9 +997,15 @@ final class PopoverContentViewController: NSViewController {
             // Keep their foreground clear; Classic retains its own fallback.
             let needsOpaqueForeground = reduceTransparency && !(view.window is GlassPopoverPanel)
             view.layer?.backgroundColor = needsOpaqueForeground ? PopoverStyle.surface.cgColor : nil
+#if !WATTSON_APP_STORE
             for section in [header, runtimeView, flowView, ringView, laneView, historyView, topProcessesView, coffeeView, footer] {
                 section.refreshAppearance()
             }
+#else
+            for section in [header, runtimeView, flowView, ringView, laneView, historyView, coffeeView, footer] {
+                section.refreshAppearance()
+            }
+#endif
             update(snapshot: latestSnapshot, history: latestHistory,
                    peak: latestPeak, degraded: latestDegraded, historyTiming: latestHistoryTiming)
         }
@@ -979,28 +1018,38 @@ final class PopoverContentViewController: NSViewController {
         if isVisible(.ring) { total += RingGaugeView.preferredHeight }
         if isVisible(.lanes) { total += LaneView.preferredHeight }
         if isVisible(.history) { total += HistoryView.preferredHeight }
+#if !WATTSON_APP_STORE
         if isVisible(.topProcesses) {
             total += topProcessesView.contentHeight
         }
+#endif
         if isVisible(.coffee) { total += CoffeeView.preferredHeight }
         return total + 24
     }
 
+#if !WATTSON_APP_STORE
     func updateTopProcesses(_ state: TopProcessesState) {
         guard latestTopProcesses != state else { return }
         latestTopProcesses = state
         guard isVisible(.topProcesses) else { return }
         updateModule(.topProcesses)
     }
+#endif
 
     func update(snapshot: PowerSnapshot, history: [Double], peak: Double, degraded: Bool,
                 historyTiming: HistoryChartTiming? = nil) {
+#if WATTSON_APP_STORE
+        let powerAvailabilityChanged = latestSnapshot.hasPowerReading != snapshot.hasPowerReading
+#endif
         latestSnapshot = snapshot
         latestHistory = history
         latestHistoryTiming = historyTiming
         latestPeak = peak
         let degradationChanged = latestDegraded != degraded
         latestDegraded = degraded
+#if WATTSON_APP_STORE
+        if powerAvailabilityChanged { applyModuleVisibility() }
+#endif
         if degradationChanged { setAnimationsEnabled(animationsEnabled) }
 
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -1009,7 +1058,9 @@ final class PopoverContentViewController: NSViewController {
             for module in PopoverModule.allCases where isVisible(module) {
                 updateModule(module)
             }
+#if !WATTSON_APP_STORE
             updateFooter()
+#endif
         }
     }
 
@@ -1030,11 +1081,15 @@ final class PopoverContentViewController: NSViewController {
             updateHistory()
         case .coffee:
             coffeeView.update(snapshot: latestSnapshot)
+#if !WATTSON_APP_STORE
         case .topProcesses:
             let color = latestSnapshot.state == .mixedSupply
                 ? PopoverStyle.blue : PopoverStyle.stateColor(latestSnapshot.state)
             topProcessesView.update(state: latestTopProcesses, count: Settings.topProcessCount,
                                     compact: Settings.topProcessesCompact, color: color)
+#else
+        case .topProcesses: break
+#endif
         }
     }
 
@@ -1047,6 +1102,7 @@ final class PopoverContentViewController: NSViewController {
                            color: historyColor, timing: latestHistoryTiming)
     }
 
+#if !WATTSON_APP_STORE
     func setModeSelectHandler(
         _ handler: @escaping (EnergyMode, @escaping (EnergyMode?) -> Void) -> Void
     ) {
@@ -1058,11 +1114,13 @@ final class PopoverContentViewController: NSViewController {
     ) {
         systemBatteryIconToggleHandler = handler
     }
+#endif
 
     func setSettingsHandler(_ handler: @escaping () -> Void) {
         settingsHandler = handler
     }
 
+#if !WATTSON_APP_STORE
     func updateSystemBatteryIconState(
         _ hidden: Bool?, readStatus: SystemBatteryIconReadStatus = .ready
     ) {
@@ -1074,6 +1132,7 @@ final class PopoverContentViewController: NSViewController {
     func refreshEnergyModeState() {
         updateFooter()
     }
+#endif
 
     func setAnimationsEnabled(_ enabled: Bool) {
         animationsEnabled = enabled
@@ -1099,10 +1158,14 @@ final class PopoverContentViewController: NSViewController {
         scrollView.flowScroller.setPresentationActive(active)
         syncCoffeePresentation()
         runtimeView.setPresentationActive(active && isVisible(.runtime))
+#if !WATTSON_APP_STORE
         footer.setHoverPresentationActive(active)
+#endif
         historyView.setPresentationActive(active)
+#if !WATTSON_APP_STORE
         topProcessesView.setPresentationActive(active && isVisible(.topProcesses))
         if !active { footer.cancelInteraction() }
+#endif
     }
 
     private func syncCoffeePresentation() {
@@ -1116,9 +1179,14 @@ final class PopoverContentViewController: NSViewController {
         coffeeView.setPresentationActive(documentView.bounds.isEmpty || !clip.bounds.intersection(frame).isEmpty)
     }
 
+#if !WATTSON_APP_STORE
     func cancelActiveModeDrag() -> Bool { footer.cancelActiveModeDrag() }
 
     var processActivityHelpWindow: NSWindow? { topProcessesView.helpWindow }
+#else
+    func cancelActiveModeDrag() -> Bool { false }
+    var processActivityHelpWindow: NSWindow? { nil }
+#endif
 
     private func removeAnimationsRecursively(from layer: CALayer) {
         // Coffee has its own power source and stays live during telemetry outages.
@@ -1128,7 +1196,11 @@ final class PopoverContentViewController: NSViewController {
     }
 
     private func isVisible(_ module: PopoverModule) -> Bool {
-        moduleVisibility[module] ?? true
+#if WATTSON_APP_STORE
+        if module == .topProcesses { return false }
+        if !latestSnapshot.hasPowerReading && module != .runtime && module != .coffee { return false }
+#endif
+        return moduleVisibility[module] ?? true
     }
 
     private func buildContent() {
@@ -1160,10 +1232,12 @@ final class PopoverContentViewController: NSViewController {
         }
         stack.addArrangedSubview(footer)
 
+#if !WATTSON_APP_STORE
         let processesHeight = topProcessesView.heightAnchor.constraint(
             equalToConstant: topProcessesView.contentHeight
         )
         topProcessesHeight = processesHeight
+        processesHeight.isActive = true
         topProcessesView.heightDidChange = { [weak self] height in
             guard let self else { return }
             self.topProcessesHeight?.constant = height
@@ -1171,6 +1245,7 @@ final class PopoverContentViewController: NSViewController {
                 self.heightDidChange?(self.preferredHeight)
             }
         }
+#endif
 
         NSLayoutConstraint.activate([
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -1186,11 +1261,11 @@ final class PopoverContentViewController: NSViewController {
             ringView.heightAnchor.constraint(equalToConstant: RingGaugeView.preferredHeight),
             laneView.heightAnchor.constraint(equalToConstant: LaneView.preferredHeight),
             historyView.heightAnchor.constraint(equalToConstant: HistoryView.preferredHeight),
-            processesHeight,
             coffeeView.heightAnchor.constraint(equalToConstant: CoffeeView.preferredHeight),
             footer.heightAnchor.constraint(equalToConstant: PopoverFooterView.preferredHeight),
         ])
 
+#if !WATTSON_APP_STORE
         footer.onSelect = { [weak self] mode, completion in
             guard let self, let handler = self.modeSelectHandler else {
                 completion(nil)
@@ -1198,10 +1273,12 @@ final class PopoverContentViewController: NSViewController {
             }
             handler(mode, completion)
         }
+#endif
         footer.onShowMenu = { [weak self] button in self?.showModuleMenu(button) }
         applyModuleVisibility()
     }
 
+#if !WATTSON_APP_STORE
     private func updateFooter() {
 #if DEBUG
         footerUpdateCountForTest += 1
@@ -1213,6 +1290,7 @@ final class PopoverContentViewController: NSViewController {
         )
         refreshSystemBatteryIconMenuItem()
     }
+#endif
 
     private func observeSettingsChanges() {
         settingsObserver = NotificationCenter.default.addObserver(
@@ -1236,8 +1314,10 @@ final class PopoverContentViewController: NSViewController {
                 guard let self else { return }
                 self.ringView.reloadMetrics()
                 self.updateModule(.ring)
+#if !WATTSON_APP_STORE
             case .processWhitelist, .topProcessCount, .topProcessesCompact:
                 self?.updateModule(.topProcesses)
+#endif
             default:
                 break
             }
@@ -1251,7 +1331,11 @@ final class PopoverContentViewController: NSViewController {
         case .ring: return ringView
         case .lanes: return laneView
         case .history: return historyView
+#if !WATTSON_APP_STORE
         case .topProcesses: return topProcessesView
+#else
+        case .topProcesses: preconditionFailure("Process Activity is unavailable in the App Store build")
+#endif
         case .coffee: return coffeeView
         }
     }
@@ -1278,12 +1362,16 @@ final class PopoverContentViewController: NSViewController {
     }
 
     private func applyModuleVisibility() {
+#if !WATTSON_APP_STORE
         let views: [(PopoverModule, NSView)] = [
             (.runtime, runtimeView),
             (.flow, flowView), (.ring, ringView),
             (.lanes, laneView), (.history, historyView),
             (.topProcesses, topProcessesView), (.coffee, coffeeView),
         ]
+#else
+        let views = PopoverModule.allCases.map { ($0, moduleView(for: $0)) }
+#endif
         for (module, moduleView) in views {
             let wasHidden = moduleView.isHidden
             // Refresh a retained sample before showing the process module, so
@@ -1296,7 +1384,9 @@ final class PopoverContentViewController: NSViewController {
                 updateModule(module)
             }
         }
+#if !WATTSON_APP_STORE
         topProcessesView.setPresentationActive(presentationActive && isVisible(.topProcesses))
+#endif
         syncCoffeePresentation()
         runtimeView.setPresentationActive(presentationActive && isVisible(.runtime))
         if animationsEnabled { setAnimationsEnabled(true) }
@@ -1309,10 +1399,14 @@ final class PopoverContentViewController: NSViewController {
             item.target = self
             item.representedObject = module.rawValue
             item.state = isVisible(module) ? .on : .off
+#if WATTSON_APP_STORE
+            item.isEnabled = latestSnapshot.hasPowerReading || module == .runtime || module == .coffee
+#endif
             return item
         }
     }
 
+#if !WATTSON_APP_STORE
     private var systemBatteryIconHelperInstalled: Bool {
 #if DEBUG
         if let override = systemBatteryIconHelperInstalledForTest { return override }
@@ -1375,6 +1469,7 @@ final class PopoverContentViewController: NSViewController {
             else { DispatchQueue.main.async(execute: finish) }
         }
     }
+#endif
 
     private func showModuleMenu(_ sender: NSView) {
         makeQuickMenu().popUp(positioning: nil,
@@ -1394,6 +1489,7 @@ final class PopoverContentViewController: NSViewController {
         percentage.target = self
         percentage.state = Settings.showsMenuBarPercentage ? .on : .off
         menu.addItem(percentage)
+#if !WATTSON_APP_STORE
         menu.addItem(makeSystemBatteryIconMenuItem())
 
         let loginState = LoginItemController.state
@@ -1422,6 +1518,7 @@ final class PopoverContentViewController: NSViewController {
         loginItem.state = loginMenuState
         loginItem.isEnabled = loginState == .notRegistered || loginState == .enabled
         menu.addItem(loginItem)
+#endif
 
         let settingsItem = NSMenuItem(
             title: "Settings…",
@@ -1466,6 +1563,7 @@ final class PopoverContentViewController: NSViewController {
         Settings.showsMenuBarPercentage.toggle()
     }
 
+#if !WATTSON_APP_STORE
     @objc private func toggleLoginItem() {
         let enable = LoginItemController.state != .enabled
         LoginItemController.setEnabled(enable) { result in
@@ -1478,6 +1576,7 @@ final class PopoverContentViewController: NSViewController {
             alert.runModal()
         }
     }
+#endif
 
     @objc private func toggleModule(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
@@ -1490,10 +1589,12 @@ final class PopoverContentViewController: NSViewController {
     var scrollViewForTest: NSScrollView { scrollView }
     var flowScrollbarForTest: FlowScroller { scrollView.flowScroller }
 
+#if !WATTSON_APP_STORE
     func quickMenuForTest(helperInstalled: Bool) -> NSMenu {
         systemBatteryIconHelperInstalledForTest = helperInstalled
         return makeQuickMenu()
     }
+#endif
 
     func presentSettingsFromQuickMenuForTest() {
         showSettings()

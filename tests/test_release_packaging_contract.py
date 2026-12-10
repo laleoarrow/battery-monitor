@@ -561,7 +561,7 @@ os.execv('/usr/bin/xcrun', ['/usr/bin/xcrun', *arguments])
             info_path.write_bytes(plistlib.dumps(info))
             for name in (
                 "AppIcon.icns", "AppIconSettings.png", "Assets.car",
-                "WattsonGlass.icns",
+                "WattsonGlass.icns", "WeChatSupport.png",
             ):
                 (resources / name).write_bytes(b"fixture")
             for directory, names in (("in-app-logo", IN_APP_LOGOS), ("dock-logo", DOCK_LOGOS)):
@@ -577,7 +577,7 @@ os.execv('/usr/bin/xcrun', ['/usr/bin/xcrun', *arguments])
                 )
 
             self.assertEqual(verify_bundle().returncode, 0)
-            for name in ("Assets.car", "WattsonGlass.icns", *IN_APP_LOGOS, *DOCK_LOGOS):
+            for name in ("Assets.car", "WattsonGlass.icns", "WeChatSupport.png", *IN_APP_LOGOS, *DOCK_LOGOS):
                 resource = resources / name
                 original_data = resource.read_bytes()
                 for invalid_state in ("missing", "empty", "symlink"):

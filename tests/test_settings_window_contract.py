@@ -570,7 +570,8 @@ class SettingsWindowContractTests(unittest.TestCase):
                 && logoPopup.nextKeyView === dockPopup
                 && dockPopup.nextKeyView === scrollbarPopup
                 && scrollbarPopup.nextKeyView === feedbackButton
-                && feedbackButton.nextKeyView === controller.sidebarForTest,
+                && feedbackButton.nextKeyView === button("Tip with WeChat", in: first)
+                && button("Tip with WeChat", in: first).nextKeyView === controller.sidebarForTest,
                 "appearance keyboard loop reaches feedback and returns to navigation")
             require(logoPopup.itemTitles == ["Color", "Clear"] && logoPopup.isEnabled
                 && logoPopup.selectedItem?.representedObject as? String == "color",
@@ -786,8 +787,8 @@ class SettingsWindowContractTests(unittest.TestCase):
             require(
                 descendants(ofType: NSView.self, in: view("settings.section.general", in: first))
                     .filter { $0.identifier?.rawValue.hasPrefix("settings.general.row.") == true }
-                    .count == 6,
-                "General includes four operational rows, appearance and feedback"
+                    .count == 7,
+                "General includes four operational rows, appearance, feedback and optional tips"
             )
             let generalList = view("settings.general.list", in: first)
             let updatesList = view("settings.general.updates.list", in: first)
@@ -865,7 +866,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                 ),
                 "General heading uses 18-point type"
             )
-            for (index, identifier) in ["login", "battery", "update", "automatic-updates", "feedback"].enumerated() {
+            for (index, identifier) in ["login", "battery", "update", "automatic-updates", "feedback", "tip"].enumerated() {
                 let row = view("settings.general.row.\(identifier)", in: first)
                 let symbols = descendants(ofType: NSImageView.self, in: row)
                 require(symbols.count == 1 && symbols[0].superview === row
@@ -2748,7 +2749,8 @@ class SettingsWindowContractTests(unittest.TestCase):
                     && restoredLogo.nextKeyView === restoredDock
                     && restoredDock.nextKeyView === restoredScrollbar
                     && restoredScrollbar.nextKeyView === restoredFeedback
-                    && restoredFeedback.nextKeyView === glassController.sidebarForTest,
+                    && restoredFeedback.nextKeyView === button("Tip with WeChat", in: glassWindow)
+                    && button("Tip with WeChat", in: glassWindow).nextKeyView === glassController.sidebarForTest,
                     "new Settings windows restore the background and complete the native key loop")
                 require(restoredScrollbar.isEnabled
                     && restoredScrollbar.selectedItem?.representedObject as? String == "flow",
@@ -3201,6 +3203,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             bundle = temp_path / "SettingsContract.app" / "Contents"
             resources = bundle / "Resources"
             resources.mkdir(parents=True)
+            shutil.copy2(ROOT / "docs" / "WeChatSupport.png", resources)
             executable = bundle / "MacOS" / "settings-window-contract"
             executable.parent.mkdir()
             (bundle / "Info.plist").write_bytes(plistlib.dumps({

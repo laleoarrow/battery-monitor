@@ -65,6 +65,25 @@ notarization claims differ. Keep `main` frozen through the Pages gate.
 
 ## Developer ID and notarization
 
+For an account-holder-operated local build, create the two Developer ID
+identities in Xcode, then use the interactive prompts from
+`xcrun notarytool store-credentials "Wattson-$TEAM_ID"` in the owner's login
+keychain. Set `TEAM_ID` to the ten-character developer team identifier.
+`python3 scripts/sign_local.py direct "$TEAM_ID" --check` checks for a unique
+pair with private keys and tests the Keychain profile before a build. Omit
+`--check` to build and notarize through `scripts/release.sh`.
+
+For the separate Mac App Store build, use
+`bash scripts/build_app_store.sh --preview` to verify a disposable universal
+app. Check the Apple Distribution and Mac Installer Distribution pair with
+`python3 scripts/sign_local.py store "$TEAM_ID" --check`. Set
+`WATTSON_BUILD_NUMBER` to the next App Store Connect build number and
+`WATTSON_STORE_PROFILE` to the matching Mac App Store distribution profile
+for TestFlight. Run `python3 scripts/sign_local.py store "$TEAM_ID"` to produce
+the upload PKG. Submit it and the initial consumable tips together through
+App Store Connect. The Store target uses StoreKit, omits WeChat resources,
+and receives updates through the Mac App Store.
+
 The local script still supports an explicit Developer ID path. Set both
 `WATTSON_DEVELOPER_ID_APP` and `WATTSON_DEVELOPER_ID_INSTALLER`, then set
 `WATTSON_NOTARIZE=1` with either a valid notary keychain profile or all three
@@ -250,7 +269,7 @@ design assets separate from the four checksum-gated installer release assets.
 
 With the next validated official release, also publish the approved icon design
 previews and editable SVG originals: five Modules icons, three sidebar icons,
-five General row icons, and the five Power icon SVG originals used by the
+the General row icons for both channels, and the five Power icon SVG originals used by the
 flow diagram and power lanes. Use the latest approved artwork included in that
 release's frozen source from `design/settings/module-icons-vector`,
 `design/settings/sidebar-icons-vector`, `design/settings/general-icons-vector`,

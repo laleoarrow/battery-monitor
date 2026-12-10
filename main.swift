@@ -3,6 +3,7 @@ import Darwin
 
 // Swift only allows top-level statements in a file named main.swift.
 
+#if !WATTSON_APP_STORE
 #if DEBUG
 if CommandLine.arguments.contains(
     "--power-observation-capture"
@@ -42,6 +43,7 @@ if CommandLine.arguments.contains("--helper-power-probe") {
     print("adapterW=\(adapter) systemW=\(system)")
     exit(0)
 }
+#endif
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 private func opaqueModeSliderSelection(in appearance: NSAppearance, lifted: Bool) -> NSColor {
@@ -1700,3 +1701,4 @@ final class ModeSliderView: NSView {
         }
     }
 }
+#endif

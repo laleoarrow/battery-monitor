@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 import Darwin
 import IOKit
@@ -260,3 +261,4 @@ enum FeedbackDiagnostics {
         return value
     }
 }
+#endif

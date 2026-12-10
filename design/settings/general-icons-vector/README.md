@@ -1,6 +1,6 @@
 # General settings vector icons
 
-Five icons extend the approved neutral-and-blue family to the General page:
+The General page uses the approved neutral-and-blue icon family.
 
 - Launch at Login: an open power ring, blue stem and restrained arc fade.
 - Hide System Battery Icon: a rounded menu-bar window with a blue battery at
@@ -11,6 +11,8 @@ Five icons extend the approved neutral-and-blue family to the General page:
   exactly at the clockwise arrowhead.
 - Send Feedback: two overlapping speech bubbles, blue dots and a faint filled
   reply region.
+- Support Wattson uses a neutral heart with a blue wave and a soft liquid fill.
+- Privacy Policy in the Mac App Store build uses a shield with a blue keyhole.
 
 SVG masters are transparent 24-unit vector artboards without embedded raster,
 text, fonts or external resources. The shared generator emits static native

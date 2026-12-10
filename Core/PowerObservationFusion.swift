@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 // MARK: - Resolution vocabulary
@@ -831,3 +832,4 @@ struct PowerObservationFusion {
         return residuals.filter { seen.insert($0.identifier).inserted }
     }
 }
+#endif

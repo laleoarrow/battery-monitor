@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 /// Shares the popover's display clock. A closed or disabled module never polls.
@@ -76,3 +77,4 @@ final class TopProcessesMonitor {
         }
     }
 }
+#endif

@@ -54,7 +54,8 @@ final class SettingsIconReuseTests: XCTestCase {
                 $0.identifier?.rawValue.hasPrefix("settings.\(section).icon.") == true
             }
         }
-        XCTAssertEqual(result.count, Settings.Module.allCases.count + ModuleIconArtwork.GeneralIcon.allCases.count)
+        let general = ModuleIconArtwork.GeneralIcon.allCases.filter { $0 != .privacy }
+        XCTAssertEqual(result.count, Settings.Module.allCases.count + general.count)
         return result
     }
 
@@ -81,6 +82,7 @@ final class SettingsIconReuseTests: XCTestCase {
                 case "settings.general.icon.update": artwork = .update
                 case "settings.general.icon.automatic-updates": artwork = .automatic
                 case "settings.general.icon.feedback": artwork = .feedback
+                case "settings.general.icon.tip": artwork = .tip
                 default: XCTFail("Unknown icon \(identifier)"); return
                 }
                 expected = ModuleIconArtwork.generalImage(for: artwork, side: 20, ink: ink,

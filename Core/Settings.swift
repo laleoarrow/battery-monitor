@@ -91,6 +91,9 @@ enum Settings {
 
     enum Module: String, CaseIterable {
         case flow, ring, lanes, history, runtime, topProcesses, coffee
+#if WATTSON_APP_STORE
+        static let allCases: [Module] = [.flow, .ring, .lanes, .history, .runtime, .coffee]
+#endif
 
         var title: String {
             switch self {
@@ -112,6 +115,13 @@ enum Settings {
         case timeEstimate, batteryHealth, batteryVoltage, batteryCurrent
         case adapterVoltage, adapterCurrent, adapterPower, deviceOutput
         case maxCapacity, designCapacity
+#if WATTSON_APP_STORE
+        static let allCases: [RingMetric] = [
+            .systemLoad, .batteryPower, .temperature, .cycleCount, .timeEstimate,
+            .batteryVoltage, .batteryCurrent, .adapterVoltage, .adapterCurrent,
+            .adapterPower, .deviceOutput, .maxCapacity, .designCapacity,
+        ]
+#endif
 
         var title: String {
             switch self {
@@ -375,7 +385,7 @@ enum Settings {
 
     private static func normalizedModuleOrder(_ order: [Module]) -> [Module] {
         var seen = Set<Module>()
-        return (order + Module.allCases).filter { seen.insert($0).inserted }
+        return (order + Module.allCases).filter { Module.allCases.contains($0) && seen.insert($0).inserted }
     }
 
     static let defaultRingMetrics: [RingMetric] = [
@@ -391,12 +401,12 @@ enum Settings {
             }
             var seen = Set<RingMetric>()
             let selected = values.compactMap(RingMetric.init(rawValue:))
-                .filter { seen.insert($0).inserted }
+                .filter { RingMetric.allCases.contains($0) && seen.insert($0).inserted }
             return Array(selected.suffix(4))
         }
         set {
             var seen = Set<RingMetric>()
-            let values = Array(newValue.filter { seen.insert($0).inserted }.suffix(4))
+            let values = Array(newValue.filter { RingMetric.allCases.contains($0) && seen.insert($0).inserted }.suffix(4))
             guard ringMetrics != values else { return }
             defaults.set(values.map(\.rawValue), forKey: ringMetricsKey)
             postChange(.ringMetrics)
@@ -404,7 +414,7 @@ enum Settings {
     }
 
     static func isModuleVisible(_ module: Module) -> Bool {
-        defaults.object(forKey: module.defaultsKey) as? Bool ?? true
+        Module.allCases.contains(module) && (defaults.object(forKey: module.defaultsKey) as? Bool ?? true)
     }
 
     enum CoffeeAutomaticMode: String {

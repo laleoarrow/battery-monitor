@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Darwin
 import Foundation
 
@@ -163,3 +164,4 @@ final class SystemBatteryHealth {
         return percent(from: data)
     }
 }
+#endif

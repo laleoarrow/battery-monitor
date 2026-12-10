@@ -17,6 +17,7 @@ enum EnergyMode: String {
     }
 }
 
+#if !WATTSON_APP_STORE
 /// Pure policy for the ProcessInfo notification edge. ProcessInfo is
 /// authoritative only for Low Power; every non-Low event needs a live read.
 struct EnergyModeNotificationPolicy {
@@ -453,3 +454,4 @@ enum EnergyModeController {
     }
 
 }
+#endif

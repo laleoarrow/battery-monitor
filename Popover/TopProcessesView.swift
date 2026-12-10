@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 /// Process activity on a fixed scale, on the popover's shared surface.
@@ -607,3 +608,4 @@ final class TopProcessesView: PopoverSection {
 #endif
     }
 }
+#endif

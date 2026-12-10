@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Darwin
 import Foundation
 
@@ -200,3 +201,4 @@ enum HelperClient {
         return number.boolValue
     }
 }
+#endif

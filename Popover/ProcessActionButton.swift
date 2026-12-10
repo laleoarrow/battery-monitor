@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 /// A small native action capsule; the module owns its shared pointer reflection.
@@ -144,3 +145,4 @@ private final class ProcessActionButtonCell: NSButtonCell {
         button.drawSurface(in: frame)
     }
 }
+#endif

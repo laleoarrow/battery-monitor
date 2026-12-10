@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 struct PowerFusionReplayInput: Sendable {
@@ -71,3 +72,4 @@ struct PowerObservationFusionReplay: Sendable {
         )
     }
 }
+#endif

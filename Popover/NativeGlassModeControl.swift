@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 private final class NativeGlassModeButton: NSButton {
@@ -175,3 +176,4 @@ final class NativeGlassModeControl: NSView {
     }
 #endif
 }
+#endif

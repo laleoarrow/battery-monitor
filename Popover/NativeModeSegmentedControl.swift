@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import AppKit
 
 /// Native power-mode chooser for Liquid Glass and macOS Reduce Motion.
@@ -146,3 +147,4 @@ final class NativeModeSegmentedControl: NSSegmentedControl {
     }
 #endif
 }
+#endif

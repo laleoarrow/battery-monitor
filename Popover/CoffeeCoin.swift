@@ -8,6 +8,7 @@ struct CoffeeApp {
     init(id: String, dark: Bool) {
         let url = NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL
             ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+#if !WATTSON_APP_STORE
         // The unified ChatGPT bundle still identifies as Codex. Its Finder
         // icon is the ChatGPT knot, but it ships both native Codex renditions.
         if id.lowercased() == "com.openai.codex" {
@@ -29,6 +30,9 @@ struct CoffeeApp {
         } else {
             name = url?.deletingPathExtension().lastPathComponent ?? id
         }
+#else
+        name = url?.deletingPathExtension().lastPathComponent ?? id
+#endif
         image = url.map { NSWorkspace.shared.icon(forFile: $0.path) }
     }
 }

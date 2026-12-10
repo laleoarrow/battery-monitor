@@ -1,3 +1,4 @@
+#if !WATTSON_APP_STORE
 import Foundation
 
 struct UpdateVersion: Comparable, CustomStringConvertible {
@@ -232,3 +233,4 @@ final class UpdateLaunchController {
         }
     }
 }
+#endif

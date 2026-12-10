@@ -184,7 +184,7 @@ final class SettingsGlassOpticalMarginTests: XCTestCase {
             XCTAssertEqual(alignment.minX, inset, accuracy: 0.5,
                 "Only Liquid Glass dependencies use an inset label column")
         }
-        for identifier in ["login", "battery", "update", "automatic-updates", "feedback"] {
+        for identifier in ["login", "battery", "update", "automatic-updates", "feedback", "tip"] {
             let row: NSView = try find("settings.general.row.\(identifier)", in: content)
             let icon = try XCTUnwrap(descendants(row).compactMap { $0 as? NSImageView }.first)
             XCTAssertTrue(icon.superview === row, "Symbols have no decorative tile enclosure")

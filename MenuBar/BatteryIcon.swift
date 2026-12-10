@@ -136,6 +136,7 @@ enum BatteryIcon {
         bolt: NSImage,
         boltMask: NSImage
     )? = {
+#if !WATTSON_APP_STORE
         guard
             let bundle = Bundle(
                 path: "/System/Library/CoreServices/ControlCenter.app"
@@ -154,6 +155,9 @@ enum BatteryIcon {
             )
         else { return nil }
         return (outline, cap, bolt, boltMask)
+#else
+        return nil
+#endif
     }()
 
     /// Control Center's menu extra is not an SF Symbol. It composes separate

@@ -101,6 +101,7 @@ fi
 [[ "${FAIL_STAGE:-}" != "$stage" ]] || exit 7
 ''', encoding="utf-8")
         files = ["VERSION", "Package.swift", "Packaging/AppInfo.plist", "BatteryPowerApp.entitlements",
+                 "docs/WeChatSupport.png",
                  "design/icon/WattsonGlass.icon/icon.json", "design/icon/AppIcon.icns",
                  "Support/WattsonDiagnostics/main.swift", "Core/HelperClient.swift"]
         for folder, names in (

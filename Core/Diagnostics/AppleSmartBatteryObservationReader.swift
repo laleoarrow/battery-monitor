@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG && !WATTSON_APP_STORE
 
 import Foundation
 import CoreFoundation
