@@ -59,6 +59,20 @@ final class ScrollbarSettingsTests: XCTestCase {
         XCTAssertEqual(after as NSDictionary, before as NSDictionary)
     }
 
+    func testLegacyRingKeepsItsAppearanceAcrossIndependentChanges() {
+        defaults.set("ring", forKey: "appearance.countdownStyle")
+        XCTAssertEqual(Settings.countdownStyle, .digits)
+        XCTAssertTrue(Settings.countdownRing)
+        Settings.countdownStyle = .glass
+        XCTAssertTrue(Settings.countdownRing)
+        Settings.countdownRing = false
+        XCTAssertEqual(Settings.countdownStyle, .glass)
+        defaults.set("ring", forKey: "appearance.countdownStyle")
+        XCTAssertFalse(Settings.countdownRing)
+        Settings.countdownStyle = .line
+        XCTAssertFalse(Settings.countdownRing)
+    }
+
     func testAppearancePopupOffersAllChoicesAndUpdatesInBothDirections() throws {
         _ = NSApplication.shared
         let dependencies = SettingsWindowDependencies(
@@ -90,7 +104,14 @@ final class ScrollbarSettingsTests: XCTestCase {
         let countdown = try XCTUnwrap(descendants(appearance).first {
             $0.identifier?.rawValue == "settings.appearance.countdown-style"
         } as? NSPopUpButton)
-        XCTAssertEqual(countdown.itemTitles, ["Glass", "Line", "Ring"])
+        let ring = try XCTUnwrap(descendants(appearance).first {
+            $0.identifier?.rawValue == "settings.appearance.countdown-ring"
+        } as? NSSwitch)
+        XCTAssertEqual(ring.state, .off)
+        ring.state = .on
+        XCTAssertTrue(ring.sendAction(ring.action, to: ring.target))
+        XCTAssertTrue(Settings.countdownRing)
+        XCTAssertEqual(countdown.itemTitles, ["Glass", "Line", "Digits Only"])
         XCTAssertEqual(countdown.titleOfSelectedItem, "Line")
         for style in Settings.CountdownStyle.allCases {
             countdown.selectItem(withTitle: style.title)
@@ -98,6 +119,9 @@ final class ScrollbarSettingsTests: XCTestCase {
             XCTAssertEqual(Settings.countdownStyle, style)
             XCTAssertEqual(defaults.string(forKey: "appearance.countdownStyle"), style.rawValue)
         }
+        XCTAssertEqual(ring.state, .on)
+        Settings.countdownRing = false
+        XCTAssertEqual(ring.state, .off)
         Settings.countdownStyle = .glass
         XCTAssertEqual(countdown.titleOfSelectedItem, "Glass")
         XCTAssertEqual(popup.itemTitles, ["Hidden", "Simple", "Flow"])

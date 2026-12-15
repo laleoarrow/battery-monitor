@@ -939,6 +939,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     private let colorSchemePopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let logoPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let dockPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
+    private let countdownRingSwitch = SettingsScrollingSwitch()
     private let countdownPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let scrollbarPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private var appearanceObserver: NSObjectProtocol?
@@ -1610,7 +1611,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         countdownPopup.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-style")
         countdownPopup.setAccessibilityLabel("Display Sleep Countdown")
         countdownPopup.setAccessibilityHelp(
-            "Choose the countdown style in Keep Awake when running on battery."
+            "Choose Glass, Line, or Digits Only for the center of the Keep Awake row on battery."
         )
         countdownPopup.font = .systemFont(ofSize: 12)
         countdownPopup.controlSize = .small
@@ -1621,6 +1622,20 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             countdownPopup.addItem(withTitle: style.title)
             countdownPopup.lastItem?.representedObject = style.rawValue
         }
+        countdownRingSwitch.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-ring")
+        countdownRingSwitch.setAccessibilityLabel("Show Ring Around Icon")
+        countdownRingSwitch.setAccessibilityHelp("Show remaining time around the moon and cup independently of the center style.")
+        countdownRingSwitch.target = self
+        countdownRingSwitch.action = #selector(toggleCountdownRing(_:))
+        countdownRingSwitch.translatesAutoresizingMaskIntoConstraints = false
+        let ringLabel = NSTextField(labelWithString: "Show Ring Around Icon")
+        ringLabel.font = .systemFont(ofSize: 12)
+        ringLabel.textColor = SettingsStyle.secondaryText
+        ringLabel.translatesAutoresizingMaskIntoConstraints = false
+        let ringRow = NSView()
+        ringRow.translatesAutoresizingMaskIntoConstraints = false
+        ringRow.addSubview(ringLabel)
+        ringRow.addSubview(countdownRingSwitch)
         refreshCountdownControls()
         let countdownLabel = NSTextField(labelWithString: "Display Sleep Countdown")
         countdownLabel.font = SettingsStyle.primaryFont
@@ -1645,6 +1660,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         box.addSubview(dockRow)
         box.addSubview(scrollbarRow)
         box.addSubview(countdownRow)
+        box.addSubview(ringRow)
         option.translatesAutoresizingMaskIntoConstraints = false
         let surface = SettingsGlassSurface(controls: box)
         let section = settingsGroup(title: "Appearance", identifier: "settings.general.appearance",
@@ -1669,7 +1685,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             switchSlot.heightAnchor.constraint(equalToConstant: SettingsStyle.toggleSize.height),
             liquidGlassSwitch.centerXAnchor.constraint(equalTo: switchSlot.centerXAnchor),
             liquidGlassSwitch.centerYAnchor.constraint(equalTo: switchSlot.centerYAnchor),
-            surface.heightAnchor.constraint(equalToConstant: 44 + SettingsStyle.generalRowHeight + 32 + 32 + 36 + 44 + 60 + 44 + 44),
+            surface.heightAnchor.constraint(equalToConstant: 44 + SettingsStyle.generalRowHeight + 32 + 32 + 36 + 44 + 60 + 44 + 44 + 36),
             themeRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             themeRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             themeRow.topAnchor.constraint(equalTo: box.topAnchor),
@@ -1758,7 +1774,16 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             countdownRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             countdownRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             countdownRow.topAnchor.constraint(equalTo: scrollbarRow.bottomAnchor),
-            countdownRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            countdownRow.heightAnchor.constraint(equalToConstant: 44),
+            ringRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            ringRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            ringRow.topAnchor.constraint(equalTo: countdownRow.bottomAnchor),
+            ringRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            ringLabel.leadingAnchor.constraint(equalTo: styleLabel.leadingAnchor),
+            ringLabel.centerYAnchor.constraint(equalTo: ringRow.centerYAnchor, constant: -4),
+            ringLabel.trailingAnchor.constraint(lessThanOrEqualTo: countdownRingSwitch.leadingAnchor, constant: -12),
+            countdownRingSwitch.trailingAnchor.constraint(equalTo: liquidGlassSwitch.trailingAnchor),
+            countdownRingSwitch.centerYAnchor.constraint(equalTo: ringLabel.centerYAnchor),
             countdownLabel.leadingAnchor.constraint(equalTo: themeLabel.leadingAnchor),
             countdownLabel.centerYAnchor.constraint(equalTo: countdownRow.centerYAnchor),
             countdownLabel.trailingAnchor.constraint(lessThanOrEqualTo: countdownPopup.leadingAnchor, constant: -12),
@@ -1815,7 +1840,12 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         Settings.countdownStyle = style
     }
 
+    @objc private func toggleCountdownRing(_ sender: NSSwitch) {
+        Settings.countdownRing = sender.state == .on
+    }
+
     private func refreshCountdownControls() {
+        countdownRingSwitch.state = Settings.countdownRing ? .on : .off
         if let item = countdownPopup.itemArray.first(where: {
             $0.representedObject as? String == Settings.countdownStyle.rawValue
         }) {

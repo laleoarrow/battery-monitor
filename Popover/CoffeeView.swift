@@ -322,8 +322,9 @@ final class CoffeeView: PopoverSection {
     private func refreshCountdown(animated: Bool) {
         guard showsCountdown else { return }
         let style = Settings.countdownStyle
+        let ring = Settings.countdownRing
         let visible = displayEstimate.fraction > 0
-        cup.layer.setAffineTransform(visible && style == .ring
+        cup.layer.setAffineTransform(visible && ring
             ? CGAffineTransform(scaleX: 0.75, y: 0.75) : .identity)
         guard visible else {
             refreshMoon(color: NSColor(cgColor: PopoverStyle.neutral.cgColor) ?? .secondaryLabelColor, compact: false)
@@ -331,9 +332,9 @@ final class CoffeeView: PopoverSection {
             value.textColor = PopoverStyle.secondaryText
             return
         }
-        let tone = countdown.update(displayEstimate, style: style,
+        let tone = countdown.update(displayEstimate, style: style, showRing: ring,
                                     dark: PopoverStyle.isDark(effectiveAppearance), animated: animated)
-        refreshMoon(color: tone, compact: style == .ring)
+        refreshMoon(color: tone, compact: ring)
         value.textColor = style == .glass ? PopoverStyle.primaryText : tone
     }
 

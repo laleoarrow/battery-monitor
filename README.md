@@ -65,8 +65,9 @@ selected apps run or whenever it is plugged in. Click the selected option
 again to turn it off. You can add or remove apps. Codex is preselected, and
 minimized apps still count.
 
-On battery, the bar estimates time until display sleep. Choose Glass, Line
-or Ring under Settings → General → Appearance → Display Sleep Countdown.
+On battery, the bar estimates time until display sleep. In Settings → General → Appearance,
+choose Glass, Line or Digits Only for Display Sleep Countdown. Toggle Show Ring
+Around Icon independently to add a progress ring around the moon and cup.
 Hover over the moon to reveal the cup. Each click adds 30 minutes of Keep Awake. Click the time bar
 to stop early and return to the estimate.
 

@@ -145,36 +145,40 @@ final class CoffeeViewTests: XCTestCase {
         let well = try XCTUnwrap(row.layer?.sublayers?.first { $0.frame == CGRect(x: 0, y: 13, width: 28, height: 28) })
         let cup = try XCTUnwrap(row.subviews.compactMap { $0 as? NSButton }.first)
         let hitArea = cup.frame
-        for style in Settings.CountdownStyle.allCases {
-            Settings.countdownStyle = style
-            row.refreshAppearance()
-            row.setAnimationsEnabled(true)
-            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 60, prevented: false))
-            XCTAssertEqual(row.descriptionForTest, "≈ 01:00")
-            XCTAssertEqual(cup.frame, hitArea)
-            let fill = try XCTUnwrap(track.sublayers?.compactMap { $0 as? CAGradientLayer }.last)
-            let ring = try XCTUnwrap(well.sublayers?.last as? CAShapeLayer)
-            XCTAssertEqual(ring.isHidden, style != .ring)
-            XCTAssertEqual(fill.isHidden, style == .ring)
-            let length = style == .glass ? track.bounds.width : track.bounds.width - 24
-            if style == .ring { XCTAssertEqual(ring.strokeEnd, 0.5) }
-            else { XCTAssertEqual(fill.bounds.width, length / 2) }
-            let progress: CALayer = style == .ring ? ring : fill
-            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 61, prevented: false))
-            XCTAssertEqual(progress.animation(forKey: "displaySleep")?.duration, 1)
-            row.setAnimationsEnabled(false)
-            XCTAssertNil(progress.animation(forKey: "displaySleep"))
-            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 62, prevented: false))
-            XCTAssertNil(progress.animation(forKey: "displaySleep"))
-            row.setAnimationsEnabled(true)
-            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 0, prevented: false))
-            XCTAssertEqual(progress.animation(forKey: "displaySleep")?.duration, 0.36)
-            if style == .ring { XCTAssertEqual(ring.strokeEnd, 1) }
-            else { XCTAssertEqual(fill.bounds.width, length) }
-            row.setPresentationActive(false)
-            XCTAssertNil(progress.animation(forKey: "displaySleep"))
-            XCTAssertTrue(progress.isHidden)
-            row.setPresentationActive(true)
+        for showRing in [false, true] {
+            Settings.countdownRing = showRing
+            for style in Settings.CountdownStyle.allCases {
+                Settings.countdownStyle = style
+                row.refreshAppearance()
+                row.setAnimationsEnabled(true)
+                row.applyDisplayEstimate(.estimate(minutes: 2, idle: 60, prevented: false))
+                XCTAssertEqual(row.descriptionForTest, "≈ 01:00")
+                XCTAssertEqual(cup.frame, hitArea)
+                let fill = try XCTUnwrap(track.sublayers?.compactMap { $0 as? CAGradientLayer }.last)
+                let ring = try XCTUnwrap(well.sublayers?.last as? CAShapeLayer)
+                XCTAssertEqual(ring.isHidden, !showRing)
+                XCTAssertEqual(fill.isHidden, style == .digits)
+                let length = style == .glass ? track.bounds.width : track.bounds.width - 24
+                if showRing { XCTAssertEqual(ring.strokeEnd, 0.5) }
+                if style != .digits { XCTAssertEqual(fill.bounds.width, length / 2) }
+                let progress = [ring, fill].filter { !$0.isHidden }
+                XCTAssertEqual(progress.count, (showRing ? 1 : 0) + (style == .digits ? 0 : 1))
+                row.applyDisplayEstimate(.estimate(minutes: 2, idle: 61, prevented: false))
+                XCTAssertTrue(progress.allSatisfy { $0.animation(forKey: "displaySleep")?.duration == 1 })
+                row.setAnimationsEnabled(false)
+                XCTAssertTrue(progress.allSatisfy { $0.animation(forKey: "displaySleep") == nil })
+                row.applyDisplayEstimate(.estimate(minutes: 2, idle: 62, prevented: false))
+                XCTAssertTrue(progress.allSatisfy { $0.animation(forKey: "displaySleep") == nil })
+                row.setAnimationsEnabled(true)
+                row.applyDisplayEstimate(.estimate(minutes: 2, idle: 0, prevented: false))
+                XCTAssertTrue(progress.allSatisfy { $0.animation(forKey: "displaySleep")?.duration == 0.36 })
+                if showRing { XCTAssertEqual(ring.strokeEnd, 1) }
+                if style != .digits { XCTAssertEqual(fill.bounds.width, length) }
+                row.setPresentationActive(false)
+                XCTAssertTrue(progress.allSatisfy { $0.animation(forKey: "displaySleep") == nil })
+                XCTAssertTrue(progress.allSatisfy { $0.isHidden })
+                row.setPresentationActive(true)
+            }
         }
         row.present(state())
         XCTAssertTrue(cup.isEnabled)

@@ -48,13 +48,13 @@ enum Settings {
     }
 
     enum CountdownStyle: String, CaseIterable {
-        case glass, line, ring
+        case glass, line, digits
 
         var title: String {
             switch self {
             case .glass: return "Glass"
             case .line: return "Line"
-            case .ring: return "Ring"
+            case .digits: return "Digits Only"
             }
         }
     }
@@ -187,6 +187,7 @@ enum Settings {
     private static let liquidGlassTransparencyKey = "appearance.liquidGlassTransparency"
     private static let popoverArrowKey = "appearance.showPopoverArrow"
     private static let colorSchemeKey = "appearance.colorScheme"
+    private static let countdownRingKey = "appearance.countdownRing"
     private static let countdownStyleKey = "appearance.countdownStyle"
     private static let scrollbarStyleKey = "appearance.scrollbarStyle"
     private static let inAppLogoStyleKey = "appearance.inAppLogoStyle"
@@ -321,11 +322,28 @@ enum Settings {
     static var countdownStyle: CountdownStyle {
         get {
             guard let value = defaults.string(forKey: countdownStyleKey) else { return .line }
+            if value == "ring" { return .digits }
             return CountdownStyle(rawValue: value) ?? .line
         }
         set {
             guard countdownStyle != newValue else { return }
+            // Preserve the former Ring preset when changing only its center.
+            if defaults.string(forKey: countdownStyleKey) == "ring" {
+                defaults.set(countdownRing, forKey: countdownRingKey)
+            }
             defaults.set(newValue.rawValue, forKey: countdownStyleKey)
+            postChange(.countdownStyle)
+        }
+    }
+
+    static var countdownRing: Bool {
+        get {
+            (defaults.object(forKey: countdownRingKey) as? Bool)
+                ?? (defaults.string(forKey: countdownStyleKey) == "ring")
+        }
+        set {
+            guard countdownRing != newValue else { return }
+            defaults.set(newValue, forKey: countdownRingKey)
             postChange(.countdownStyle)
         }
     }

@@ -56,7 +56,7 @@ final class DisplaySleepProgress {
     }
 
     func update(_ estimate: DisplaySleep, style choice: Settings.CountdownStyle,
-                dark: Bool, animated: Bool) -> NSColor {
+                showRing: Bool, dark: Bool, animated: Bool) -> NSColor {
         let progress = estimate.fraction
         let duration = animated && previous > 0 && progress > 0 && choice == style && previous != progress
             ? (progress > previous ? 0.36 : 1.0) : 0
@@ -72,11 +72,11 @@ final class DisplaySleepProgress {
                 NSColor(srgbRed: 0.04, green: 0.35, blue: 0.67, alpha: 1)
         }
         let glass = choice == .glass
-        fill.isHidden = choice == .ring
+        fill.isHidden = choice == .digits
         edge.isHidden = !glass || progress == 0
         rail.isHidden = choice != .line
         dot.isHidden = rail.isHidden || progress == 0
-        rim.isHidden = choice != .ring
+        rim.isHidden = !showRing
         ring.isHidden = rim.isHidden
         let muted = (dark ? NSColor.white : .black).withAlphaComponent(0.15).cgColor
         rim.strokeColor = muted
@@ -99,9 +99,8 @@ final class DisplaySleepProgress {
             layer.add(transition, forKey: "displaySleep")
         }
 
-        if choice == .ring {
-            move(ring, "strokeEnd", to: progress)
-        } else {
+        if showRing { move(ring, "strokeEnd", to: progress) }
+        if choice != .digits {
             let length = (glass ? width : rail.bounds.width) * progress
             fill.position = glass ? CGPoint(x: 0, y: 13) : CGPoint(x: 12, y: rail.frame.midY)
             fill.bounds.size.height = glass ? 26 : rail.bounds.height
