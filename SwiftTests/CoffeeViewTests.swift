@@ -53,6 +53,18 @@ final class CoffeeViewTests: XCTestCase {
         }
     }
 
+    func testReducingMotionOnExternalPowerDoesNotCreateCountdownLayers() throws {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        row.setAnimationsEnabled(true)
+        row.present(state())
+        row.update(snapshot: .init(percent: 44, plugged: true, adapterW: 30, batteryW: -9.7, systemW: 39.7))
+        let track = try XCTUnwrap(row.layer?.sublayers?.first { $0.frame == CoffeePour.trough })
+        let layers = track.sublayers
+        row.setAnimationsEnabled(false)
+        XCTAssertEqual(track.sublayers, layers)
+    }
+
     func testMoonFlipsOnCupHoverAndYieldsToManualPour() throws {
         let row = CoffeeView()
         let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)

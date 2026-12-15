@@ -407,7 +407,7 @@ final class CoffeeView: PopoverSection {
             scheduleRotation()
         } else {
             stopFlip()
-            countdown.stop()
+            if active && showsCountdown { countdown.stop() }
             stopPour()
             stopRotation()
         }
