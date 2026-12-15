@@ -67,7 +67,7 @@ minimized apps still count.
 
 On battery, the bar estimates time until display sleep. Choose Glass, Line
 or Ring under Settings → General → Appearance → Display Sleep Countdown.
-Each click on the cup adds 30 minutes of Keep Awake. Click the time bar
+Hover over the moon to reveal the cup. Each click adds 30 minutes of Keep Awake. Click the time bar
 to stop early and return to the estimate.
 
 Automatic mode requires external power and an unlocked desktop. Locking the

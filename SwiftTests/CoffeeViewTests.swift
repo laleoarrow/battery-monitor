@@ -53,6 +53,58 @@ final class CoffeeViewTests: XCTestCase {
         }
     }
 
+    func testMoonFlipsOnCupHoverAndYieldsToManualPour() throws {
+        let row = CoffeeView()
+        let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)
+        let rotor = row.rotorForTest
+        let moon = try XCTUnwrap(rotor.sublayers?.first)
+        let cup = try XCTUnwrap(rotor.sublayers?.last)
+        let button = try XCTUnwrap(row.subviews.compactMap { $0 as? NSButton }.first)
+        let hitArea = button.frame
+        row.setPresentationActive(true)
+        for style in Settings.CountdownStyle.allCases {
+            Settings.countdownStyle = style
+            row.setAnimationsEnabled(true)
+            row.present(state(availability: .battery))
+            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 30, prevented: false))
+            XCTAssertNotNil(moon.contents)
+            XCTAssertEqual(moon.opacity, 1)
+            XCTAssertEqual(cup.opacity, 0)
+            XCTAssertFalse(moon.isDoubleSided)
+            XCTAssertFalse(cup.isDoubleSided)
+            hover.onRegionChange?(0)
+            XCTAssertEqual(rotor.animation(forKey: "flip")?.duration, 0.30)
+            XCTAssertEqual(cup.opacity, 1)
+            XCTAssertEqual(moon.opacity, 0)
+            XCTAssertTrue(button.isEnabled)
+            XCTAssertEqual(button.frame, hitArea)
+            hover.onRegionChange?(2)
+            XCTAssertEqual(moon.opacity, 1)
+            hover.onRegionChange?(0)
+            row.present(CoffeeState(availability: .battery, manual: .battery(1800),
+                                    deadline: CoffeeClock.now + 1800, matchedIDs: [],
+                                    isActive: true, failed: false), pour: true)
+            XCTAssertNil(rotor.animation(forKey: "flip"))
+            XCTAssertNil(moon.animation(forKey: "outgoing"))
+            XCTAssertTrue(row.isPouringForTest)
+            hover.onRegionChange?(nil)
+            XCTAssertEqual(cup.opacity, 1)
+            XCTAssertEqual(moon.opacity, 0)
+            row.present(state(availability: .battery))
+            row.setAnimationsEnabled(false)
+            hover.onRegionChange?(0)
+            XCTAssertEqual(cup.opacity, 1)
+            XCTAssertNil(rotor.animation(forKey: "flip"))
+            hover.onRegionChange?(nil)
+            XCTAssertEqual(moon.opacity, 1)
+            row.present(state())
+            XCTAssertEqual(cup.opacity, 1)
+            XCTAssertEqual(moon.opacity, 0)
+        }
+        row.setPresentationActive(false)
+        XCTAssertNil(rotor.animation(forKey: "flip"))
+    }
+
     func testBatteryExtensionReplacesCountdownUntilStopped() {
         let row = CoffeeView()
         row.setPresentationActive(true)

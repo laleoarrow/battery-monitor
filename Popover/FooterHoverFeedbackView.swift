@@ -10,7 +10,12 @@ final class FooterHoverFeedbackView: NSView {
     }
 
     private var regions: [Region] = []
-    private var hoveredIndex: Int?
+    var onRegionChange: ((Int?) -> Void)?
+    private(set) var hoveredIndex: Int? {
+        didSet {
+            if hoveredIndex != oldValue { onRegionChange?(hoveredIndex) }
+        }
+    }
     private var presentationActive = true
     private var tintColor: NSColor?
     private let glow = CAShapeLayer()

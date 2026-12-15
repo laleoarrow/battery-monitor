@@ -5,6 +5,10 @@ final class CoffeeView: PopoverSection {
     static let preferredHeight: CGFloat = 54
     private let well = CALayer()
     private let cup = CoffeeCup()
+    private let rotor = CATransformLayer()
+    private let moon = CALayer()
+    private var moonColor: NSColor?
+    private var moonFacing = false
     private let track = CAGradientLayer()
     private let liquid = CAGradientLayer()
     private let level = CAShapeLayer()
@@ -52,7 +56,17 @@ final class CoffeeView: PopoverSection {
         stream.lineCap = .round
         stream.lineWidth = 0
         layer?.addSublayer(stream)
-        layer?.addSublayer(cup.layer)
+        rotor.frame = well.frame
+        cup.layer.position = CGPoint(x: 14, y: 14)
+        cup.layer.isDoubleSided = false
+        moon.frame = rotor.bounds.insetBy(dx: 4, dy: 4)
+        moon.contentsGravity = .resizeAspect
+        moon.contentsScale = 2
+        moon.transform = CATransform3DMakeRotation(.pi, 0, 1, 0)
+        moon.isDoubleSided = false
+        rotor.addSublayer(moon)
+        rotor.addSublayer(cup.layer)
+        layer?.addSublayer(rotor)
         layer?.addSublayer(coin.layer)
 
         title.font = .systemFont(ofSize: 12, weight: .medium)
@@ -79,6 +93,10 @@ final class CoffeeView: PopoverSection {
             button.action = action
             button.setAccessibilityElement(true)
             addSubview(button)
+        }
+        hover.onRegionChange = { [weak self] index in
+            guard let self, self.active, self.showsCountdown else { return }
+            self.updateCupFace(hovering: index == 0, animated: true)
         }
         hover.frame = bounds
         addSubview(hover)
@@ -193,7 +211,7 @@ final class CoffeeView: PopoverSection {
         title.stringValue = state.isActive ? "Awake" : "Keep Awake"
         if showsCountdown {
             title.stringValue = "Display off in"
-            timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Click the cup to keep awake for 30 minutes."
+            timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Click the moon to keep awake for 30 minutes."
             refreshDisplayEstimate()
         } else {
             resetDisplayEstimate()
@@ -209,7 +227,6 @@ final class CoffeeView: PopoverSection {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             PopoverStyle.setWithoutAnimation {
                 self.refreshTrack()
-                self.cup.layer.opacity = self.cupButton.isEnabled ? 1 : 0.56
                 self.refreshCup()
                 let matches = self.state.matchedIDs
                 self.coin.refresh(tint: self.tint, matched: !matches.isEmpty,
@@ -220,8 +237,57 @@ final class CoffeeView: PopoverSection {
                 }
             }
         }
+        updateCupFace(hovering: hover.hoveredIndex == 0, animated: false)
         updateTime()
         scheduleRotation()
+    }
+
+    private func stopFlip() {
+        rotor.removeAnimation(forKey: "flip")
+        moon.removeAnimation(forKey: "outgoing")
+        cup.layer.removeAnimation(forKey: "outgoing")
+    }
+
+    private func updateCupFace(hovering: Bool, animated: Bool) {
+        let showMoon = active && showsCountdown && !hovering
+        let flip = animated && motion
+        if animated && showMoon == moonFacing { return }
+        moonFacing = showMoon
+        let target: CGFloat = showMoon ? .pi : 0
+        // Read the current turn before reversing if the pointer crosses back mid-flip.
+        let start = acos(min(1, max(-1, (rotor.presentation() ?? rotor).transform.m11)))
+        stopFlip()
+        PopoverStyle.setWithoutAnimation {
+            self.moon.opacity = showMoon ? 1 : 0
+            self.cup.layer.opacity = showMoon ? 0 : (self.cupButton.isEnabled ? 1 : 0.56)
+            self.rotor.transform = CATransform3DMakeRotation(target, 0, 1, 0)
+        }
+        guard flip, abs(target - start) > 0.001 else { return }
+        let turn = CABasicAnimation(keyPath: "transform.rotation.y")
+        turn.fromValue = start
+        turn.toValue = target
+        turn.duration = 0.30 * abs(target - start) / .pi
+        turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.38, 0.02, 0.28, 1)
+        rotor.add(turn, forKey: "flip")
+        // Let backface culling switch faces during the turn only.
+        let outgoing = CABasicAnimation(keyPath: "opacity")
+        outgoing.fromValue = 1
+        outgoing.toValue = 1
+        outgoing.duration = turn.duration
+        (showMoon ? cup.layer : moon).add(outgoing, forKey: "outgoing")
+    }
+
+    private func refreshMoon(color: NSColor, compact: Bool) {
+        let size: CGFloat = compact ? 14 : 20
+        guard moonColor != color || moon.bounds.width != size else { return }
+        moonColor = color
+        moon.bounds.size = CGSize(width: size, height: size)
+        let symbol = NSImage(systemSymbolName: compact ? "moon.fill" : "moon.zzz.fill",
+                             accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .medium)
+                .applying(.init(paletteColors: [color])))
+        var rect = CGRect(x: 0, y: 0, width: size * 2, height: size * 2)
+        moon.contents = symbol?.cgImage(forProposedRect: &rect, context: nil, hints: nil)
     }
 
     private func refreshCup() {
@@ -260,12 +326,15 @@ final class CoffeeView: PopoverSection {
         cup.layer.setAffineTransform(visible && style == .ring
             ? CGAffineTransform(scaleX: 0.75, y: 0.75) : .identity)
         guard visible else {
+            refreshMoon(color: NSColor(cgColor: PopoverStyle.neutral.cgColor) ?? .secondaryLabelColor, compact: false)
             countdown.hide()
             value.textColor = PopoverStyle.secondaryText
             return
         }
-        value.textColor = countdown.update(displayEstimate, style: style,
-                                           dark: PopoverStyle.isDark(effectiveAppearance), animated: animated)
+        let tone = countdown.update(displayEstimate, style: style,
+                                    dark: PopoverStyle.isDark(effectiveAppearance), animated: animated)
+        refreshMoon(color: tone, compact: style == .ring)
+        value.textColor = style == .glass ? PopoverStyle.primaryText : tone
     }
 
     private func resetDisplayEstimate() {
@@ -320,7 +389,14 @@ final class CoffeeView: PopoverSection {
         if active { controller?.recheck() }
         self.active = active
         hover.setPresentationActive(active)
-        if active { render() } else { resetDisplayEstimate(); stopPour(); stopRotation() }
+        if active {
+            render()
+        } else {
+            updateCupFace(hovering: false, animated: false)
+            resetDisplayEstimate()
+            stopPour()
+            stopRotation()
+        }
     }
 
     func setAnimationsEnabled(_ enabled: Bool) {
@@ -329,6 +405,7 @@ final class CoffeeView: PopoverSection {
             PopoverStyle.setWithoutAnimation { self.refreshCup() }
             scheduleRotation()
         } else {
+            stopFlip()
             countdown.stop()
             stopPour()
             stopRotation()
@@ -464,6 +541,7 @@ final class CoffeeView: PopoverSection {
     }
 
 #if DEBUG
+    var rotorForTest: CATransformLayer { rotor }
     var hasScheduledWorkForTest: Bool { rotation != nil || isPouringForTest || cup.water.animationKeys()?.isEmpty == false }
     var isPouringForTest: Bool { cup.layer.animation(forKey: "transform") != nil }
     var displayedIDForTest: String? { coin.displayedID }

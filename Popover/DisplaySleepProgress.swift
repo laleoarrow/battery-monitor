@@ -118,6 +118,6 @@ final class DisplaySleepProgress {
         }
         previous = progress
         style = choice
-        return glass ? PopoverStyle.primaryText : tone
+        return tone
     }
 }
