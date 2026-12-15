@@ -1301,6 +1301,8 @@ final class PopoverContentViewController: NSViewController {
             guard let change = notification.userInfo?[Settings.changeUserInfoKey]
                     as? Settings.Change else { return }
             switch change {
+            case .countdownStyle:
+                self?.coffeeView.refreshAppearance()
             case .coffeeConfiguration:
                 self?.coffeeView.reloadConfiguration()
             case .scrollbarStyle:

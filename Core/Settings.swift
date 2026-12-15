@@ -47,6 +47,18 @@ enum Settings {
         }
     }
 
+    enum CountdownStyle: String, CaseIterable {
+        case glass, line, ring
+
+        var title: String {
+            switch self {
+            case .glass: return "Glass"
+            case .line: return "Line"
+            case .ring: return "Ring"
+            }
+        }
+    }
+
     enum ScrollbarStyle: String, CaseIterable {
         case hidden, simple, flow
 
@@ -151,6 +163,7 @@ enum Settings {
         case liquidGlassTransparency
         case popoverArrow
         case colorScheme
+        case countdownStyle
         case scrollbarStyle
         case inAppLogoStyle
         case dockIconStyle
@@ -174,6 +187,7 @@ enum Settings {
     private static let liquidGlassTransparencyKey = "appearance.liquidGlassTransparency"
     private static let popoverArrowKey = "appearance.showPopoverArrow"
     private static let colorSchemeKey = "appearance.colorScheme"
+    private static let countdownStyleKey = "appearance.countdownStyle"
     private static let scrollbarStyleKey = "appearance.scrollbarStyle"
     private static let inAppLogoStyleKey = "appearance.inAppLogoStyle"
     private static let dockIconStyleKey = "appearance.dockIconStyle"
@@ -304,6 +318,18 @@ enum Settings {
     }
 
     /// Only the popup's scrollbar changes; scrolling and body layout stay intact.
+    static var countdownStyle: CountdownStyle {
+        get {
+            guard let value = defaults.string(forKey: countdownStyleKey) else { return .line }
+            return CountdownStyle(rawValue: value) ?? .line
+        }
+        set {
+            guard countdownStyle != newValue else { return }
+            defaults.set(newValue.rawValue, forKey: countdownStyleKey)
+            postChange(.countdownStyle)
+        }
+    }
+
     static var scrollbarStyle: ScrollbarStyle {
         get {
             guard let value = defaults.string(forKey: scrollbarStyleKey) else { return .flow }

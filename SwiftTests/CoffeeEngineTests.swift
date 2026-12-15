@@ -7,6 +7,29 @@ final class CoffeeEngineTests: XCTestCase {
     private let now: TimeInterval = 12_345.125
     private let codex = ["com.openai.codex"]
 
+    func testBatteryExtensionsAreExplicitAndNeverEnableAutomaticMode() {
+        for end in [CoffeeAvailability.locked, .unknown, .ready, .battery] {
+            let probe = Probe()
+            let engine = CoffeeEngine(io: probe.io)
+            engine.update(.refresh, availability: .battery, matchedIDs: codex, now: now, alwaysOnPower: true)
+            XCTAssertFalse(engine.state.isActive)
+            engine.update(.extendBattery, availability: .battery, matchedIDs: [], now: now)
+            XCTAssertEqual(engine.state.deadline, now + 1800)
+            engine.update(.extendBattery, availability: .battery, matchedIDs: [], now: now + 100)
+            XCTAssertEqual(engine.state.deadline, now + 3600)
+            XCTAssertEqual(engine.state.manual?.seconds, 3600)
+            engine.update(.heartbeat, availability: .battery, matchedIDs: [], now: now + 2000)
+            XCTAssertTrue(engine.state.isActive)
+            engine.update(.refresh, availability: end, matchedIDs: [], now: now + (end == .battery ? 3600 : 2100))
+            XCTAssertFalse(engine.state.isActive)
+            XCTAssertNil(engine.state.deadline)
+            engine.update(.extendBattery, availability: .battery, matchedIDs: [], now: now + 3700)
+            engine.update(.stopManual, availability: .battery, matchedIDs: codex, now: now + 3710)
+            XCTAssertFalse(engine.state.isActive)
+            XCTAssertNil(engine.state.manual)
+        }
+    }
+
     func testDeadlineUsesContinuousSecondsIndependentOfCalendarTime() throws {
         let lower = TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9
         let start = CoffeeClock.now

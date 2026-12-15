@@ -87,6 +87,19 @@ final class ScrollbarSettingsTests: XCTestCase {
         let popup = try XCTUnwrap(descendants(appearance).first {
             $0.identifier?.rawValue == "settings.appearance.scrollbar-style"
         } as? NSPopUpButton)
+        let countdown = try XCTUnwrap(descendants(appearance).first {
+            $0.identifier?.rawValue == "settings.appearance.countdown-style"
+        } as? NSPopUpButton)
+        XCTAssertEqual(countdown.itemTitles, ["Glass", "Line", "Ring"])
+        XCTAssertEqual(countdown.titleOfSelectedItem, "Line")
+        for style in Settings.CountdownStyle.allCases {
+            countdown.selectItem(withTitle: style.title)
+            XCTAssertTrue(countdown.sendAction(countdown.action, to: countdown.target))
+            XCTAssertEqual(Settings.countdownStyle, style)
+            XCTAssertEqual(defaults.string(forKey: "appearance.countdownStyle"), style.rawValue)
+        }
+        Settings.countdownStyle = .glass
+        XCTAssertEqual(countdown.titleOfSelectedItem, "Glass")
         XCTAssertEqual(popup.itemTitles, ["Hidden", "Simple", "Flow"])
         XCTAssertEqual(popup.selectedItem?.representedObject as? String, "flow")
         XCTAssertEqual(popup.accessibilityLabel(), "Scrollbar")

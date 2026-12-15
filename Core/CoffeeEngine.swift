@@ -9,11 +9,15 @@ enum CoffeeClock {
     }
 }
 
-enum CoffeeDuration: CaseIterable {
+enum CoffeeDuration: Equatable {
     case minutes30, hour, twoHours, indefinite
+    case battery(TimeInterval)
+
+    static let menuChoices: [Self] = [.minutes30, .hour, .twoHours, .indefinite]
 
     var seconds: TimeInterval? {
         switch self {
+        case .battery(let seconds): return seconds
         case .minutes30: return 1_800
         case .hour: return 3_600
         case .twoHours: return 7_200
@@ -52,7 +56,7 @@ struct CoffeeIO {
 /// The two sources share one assertion set, even when they overlap or exchange ownership.
 final class CoffeeEngine {
     enum Event {
-        case refresh, heartbeat, start(CoffeeDuration), stopManual
+        case refresh, heartbeat, start(CoffeeDuration), extendBattery, stopManual
     }
 
     private(set) var state = CoffeeState.idle
@@ -70,13 +74,22 @@ final class CoffeeEngine {
 
     func update(_ event: Event, availability: CoffeeAvailability, matchedIDs: [String],
                 now: TimeInterval, alwaysOnPower: Bool = false) {
-        var manual = state.manual
-        var deadline = state.deadline
+        let continuing = availability == state.availability && (state.deadline.map { $0 > now } ?? true)
+        var manual = continuing ? state.manual : nil
+        var deadline = continuing ? state.deadline : nil
         var heartbeat = false
         switch event {
         case .start(let duration):
-            manual = duration
-            deadline = duration.seconds.map { now + $0 }
+            if availability == .ready {
+                manual = duration
+                deadline = duration.seconds.map { now + $0 }
+            }
+        case .extendBattery:
+            if availability == .battery {
+                let increment: TimeInterval = 1_800
+                manual = .battery((manual?.seconds ?? 0) + increment)
+                deadline = (deadline ?? now) + increment
+            }
         case .stopManual:
             manual = nil
             deadline = nil
@@ -85,11 +98,7 @@ final class CoffeeEngine {
         case .refresh:
             break
         }
-        if availability != .ready || deadline.map({ $0 <= now }) == true {
-            manual = nil
-            deadline = nil
-        }
-        let requested = availability == .ready && (manual != nil || alwaysOnPower || !matchedIDs.isEmpty)
+        let requested = manual != nil || (availability == .ready && (alwaysOnPower || !matchedIDs.isEmpty))
         let active = requested && hold(heartbeat: heartbeat)
         if !active { release() }
         state = CoffeeState(

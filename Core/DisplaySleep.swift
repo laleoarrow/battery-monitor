@@ -5,6 +5,7 @@ import IOKit.pwr_mgt
 struct DisplaySleep: Equatable, Sendable {
     let text: String
     let fraction: Double
+    var remaining: TimeInterval = 0
 
     static let unavailable = DisplaySleep(text: "—", fraction: 0)
 
@@ -17,10 +18,9 @@ struct DisplaySleep: Equatable, Sendable {
         guard remaining > 0 else { return Self(text: "Pending", fraction: 0) }
         let seconds = Int(ceil(remaining))
         return Self(text: String(format: "≈ %02ld:%02ld", seconds / 60, seconds % 60),
-                    fraction: remaining / duration)
+                    fraction: remaining / duration, remaining: remaining)
     }
 
-#if !WATTSON_APP_STORE
     static func timeoutMinutes() -> Int? {
         let connection = IOPMFindPowerManagement(mach_port_t(MACH_PORT_NULL))
         if connection != 0 {
@@ -29,8 +29,12 @@ struct DisplaySleep: Equatable, Sendable {
             if IOPMGetAggressiveness(connection, UInt(kPMMinutesToDim), &minutes) == kIOReturnSuccess,
                minutes <= Int32.max { return Int(minutes) }
         }
+#if WATTSON_APP_STORE
+        return nil
+#else
         // Some sandbox configurations deny the power management connection.
         return EnergyModeController.liveOutput().flatMap(Self.minutes(from:))
+#endif
     }
 
     static func minutes(from output: String) -> Int? {
@@ -55,5 +59,4 @@ struct DisplaySleep: Equatable, Sendable {
         return estimate(minutes: minutes, idle: idle,
                         prevented: flags["PreventUserIdleDisplaySleep"]?.boolValue == true)
     }
-#endif
 }

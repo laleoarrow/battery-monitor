@@ -113,6 +113,7 @@ final class CoffeeController: NSObject {
 
     func recheck() { refresh() }
     func startManual(_ duration: CoffeeDuration) { refresh(.start(duration)) }
+    func extendBattery() { refresh(.extendBattery) }
     func stopManual() { refresh(.stopManual) }
 
     @objc private func handle(_ notification: Notification) {

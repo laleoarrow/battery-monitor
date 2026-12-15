@@ -58,15 +58,20 @@ where it is going, and how the picture has changed over the last two minutes.
 
 ## Keep Awake
 
-Click the cup to keep the display and Mac awake for 30 minutes. Click again
+On external power, click the cup to keep the Mac awake for 30 minutes. Click again
 to stop the timer, or use the time bar to restart it for 30 minutes, one hour,
 two hours, or until stopped. Click the app icon to keep your Mac awake while
 selected apps run or whenever it is plugged in. Click the selected option
 again to turn it off. You can add or remove apps. Codex is preselected, and
 minimized apps still count.
 
-Both modes require external power and an unlocked desktop. Locking the screen
-or losing external power ends the manual session. Automatic mode resumes when
+On battery, the bar estimates time until display sleep. Choose Glass, Line
+or Ring under Settings → General → Appearance → Display Sleep Countdown.
+Each click on the cup adds 30 minutes of Keep Awake. Click the time bar
+to stop early and return to the estimate.
+
+Automatic mode requires external power and an unlocked desktop. Locking the
+screen or changing power sources ends the manual session. Automatic mode resumes when
 its conditions are met again. Closing the popover or hiding the row leaves
 both modes in effect. Quitting Wattson releases its power assertions.
 

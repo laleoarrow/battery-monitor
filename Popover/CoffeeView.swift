@@ -23,6 +23,7 @@ final class CoffeeView: PopoverSection {
     private var active = false
     private var motion = false
     private var rotation: Timer?
+    private lazy var countdown = DisplaySleepProgress(track: track, well: well)
     private var displayMinutes: Int?
     private var displayRequest: UUID?
     private var displayEstimate = DisplaySleep.unavailable
@@ -59,7 +60,6 @@ final class CoffeeView: PopoverSection {
         value.font = PopoverStyle.mono(12)
         value.alignment = .right
         value.frame = NSRect(x: track.frame.maxX - 139, y: 19, width: 115, height: 16)
-        disclosure.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
         disclosure.contentTintColor = PopoverStyle.secondaryText
         disclosure.frame = NSRect(x: track.frame.maxX - 18, y: 22, width: 10, height: 10)
         for view in [title, value, disclosure] {
@@ -147,6 +147,7 @@ final class CoffeeView: PopoverSection {
                 self.well.backgroundColor = PopoverStyle.well.cgColor
                 self.track.backgroundColor = PopoverStyle.well.cgColor
                 self.refreshTrack()
+                self.refreshCountdown(animated: false)
                 self.liquid.colors = [0.32, 0.23, 0.17, 0.24, 0.39].map {
                     self.tint.withAlphaComponent($0 * (contrast ? 0.6 : 1)).cgColor
                 }
@@ -175,35 +176,40 @@ final class CoffeeView: PopoverSection {
         }
     }
 
+    private var showsCountdown: Bool { state.availability == .battery && state.manual == nil }
+
     private func render() {
-        let ready = state.availability == .ready
-        cupButton.isEnabled = ready
+        let battery = state.availability == .battery
+        let ready = state.availability == .ready || (battery && state.manual != nil)
+        cupButton.isEnabled = ready || battery
         timeButton.isEnabled = ready
         cupButton.toolTip = state.manual == nil ? "Keep awake for 30 minutes" : "Stop manual session"
+        if battery { cupButton.toolTip = "Add 30 minutes of Keep Awake" }
         cupButton.setAccessibilityLabel(cupButton.toolTip)
         timeButton.toolTip = "Choose how long to keep this Mac awake"
         appsButton.toolTip = "Manage automatic keep awake"
         appsButton.setAccessibilityLabel(appsButton.toolTip)
         appsButton.setAccessibilityValue(Settings.coffeeAutomaticMode == .off ? "Off" : "On")
         title.stringValue = state.isActive ? "Awake" : "Keep Awake"
-#if !WATTSON_APP_STORE
-        if state.availability == .battery {
+        if showsCountdown {
             title.stringValue = "Display off in"
-            timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Connect power to use Keep Awake."
+            timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Click the cup to keep awake for 30 minutes."
             refreshDisplayEstimate()
         } else {
             resetDisplayEstimate()
         }
-#endif
-        title.textColor = ready ? PopoverStyle.primaryText : PopoverStyle.secondaryText
+        if battery && ready { timeButton.toolTip = "Stop Keep Awake" }
+        title.textColor = ready || battery ? PopoverStyle.primaryText : PopoverStyle.secondaryText
         disclosure.isHidden = !ready
-        hover.update(regions: [.init(rect: well.frame, enabled: ready, cornerRadius: 8),
+        disclosure.image = NSImage(systemSymbolName: battery ? "stop.fill" : "chevron.down",
+                                   accessibilityDescription: nil)
+        hover.update(regions: [.init(rect: well.frame, enabled: cupButton.isEnabled, cornerRadius: 8),
                                .init(rect: track.frame, enabled: ready, cornerRadius: 8),
                                .init(rect: coin.layer.frame, enabled: true)])
         effectiveAppearance.performAsCurrentDrawingAppearance {
             PopoverStyle.setWithoutAnimation {
                 self.refreshTrack()
-                self.cup.layer.opacity = ready ? 1 : 0.56
+                self.cup.layer.opacity = self.cupButton.isEnabled ? 1 : 0.56
                 self.refreshCup()
                 let matches = self.state.matchedIDs
                 self.coin.refresh(tint: self.tint, matched: !matches.isEmpty,
@@ -224,8 +230,7 @@ final class CoffeeView: PopoverSection {
     }
 
     private func refreshDisplayEstimate() {
-#if !WATTSON_APP_STORE
-        guard active, state.availability == .battery, displayRequest == nil, displayMinutes != 0 else { return }
+        guard active, showsCountdown, displayRequest == nil, displayMinutes != 0 else { return }
         let request = UUID()
         displayRequest = request
         let cached = displayMinutes
@@ -240,29 +245,35 @@ final class CoffeeView: PopoverSection {
                 self.applyDisplayEstimate(estimate)
             }
         }
-#endif
     }
 
     func applyDisplayEstimate(_ estimate: DisplaySleep) {
-        guard active, state.availability == .battery, displayEstimate != estimate else { return }
-        let previous = displayEstimate.fraction
+        guard active, showsCountdown, displayEstimate != estimate else { return }
         displayEstimate = estimate
-        let start = level.presentation()?.path ?? level.path
         updateTime()
-        guard motion, previous > 0, estimate.fraction > 0, previous != estimate.fraction else {
-            level.removeAnimation(forKey: "displaySleep")
+    }
+
+    private func refreshCountdown(animated: Bool) {
+        guard showsCountdown else { return }
+        let style = Settings.countdownStyle
+        let visible = displayEstimate.fraction > 0
+        cup.layer.setAffineTransform(visible && style == .ring
+            ? CGAffineTransform(scaleX: 0.75, y: 0.75) : .identity)
+        guard visible else {
+            countdown.hide()
+            value.textColor = PopoverStyle.secondaryText
             return
         }
-        let transition = CABasicAnimation(keyPath: "path")
-        transition.fromValue = start
-        transition.toValue = level.path
-        transition.duration = 0.18
-        level.add(transition, forKey: "displaySleep")
+        value.textColor = countdown.update(displayEstimate, style: style,
+                                           dark: PopoverStyle.isDark(effectiveAppearance), animated: animated)
     }
 
     private func resetDisplayEstimate() {
         guard displayRequest != nil || displayMinutes != nil || displayEstimate != .unavailable else { return }
-        level.removeAnimation(forKey: "displaySleep")
+        PopoverStyle.setWithoutAnimation {
+            self.countdown.hide()
+            self.cup.layer.setAffineTransform(.identity)
+        }
         displayEstimate = .unavailable
         displayRequest = nil
         displayMinutes = nil
@@ -273,15 +284,10 @@ final class CoffeeView: PopoverSection {
         let description: String
         switch state.availability {
         case .locked: description = "Locked"
-        case .battery:
-#if WATTSON_APP_STORE
-            description = "Connect power"
-#else
+        case .battery where showsCountdown:
             description = displayEstimate.text
-            fraction = displayEstimate.fraction
-#endif
         case .unknown: description = "Power unknown"
-        case .ready:
+        case .ready, .battery:
             if state.failed {
                 description = "Failed · Retrying"
             } else if let deadline = state.deadline, let duration = state.manual?.seconds {
@@ -299,10 +305,13 @@ final class CoffeeView: PopoverSection {
             }
         }
         value.stringValue = description
-        let action = state.availability == .ready ? ". Choose duration" : ""
+        let action = timeButton.isEnabled ? ". " + (timeButton.toolTip ?? "") : ""
         timeButton.setAccessibilityLabel("\(title.stringValue), \(description)\(action)")
         PopoverStyle.setWithoutAnimation {
-            self.level.path = CoffeePour.fill(width: self.track.bounds.width * fraction)
+            if !self.showsCountdown || self.filledWidth > 0 {
+                self.level.path = CoffeePour.fill(width: self.track.bounds.width * fraction)
+            }
+            self.refreshCountdown(animated: self.motion)
         }
     }
 
@@ -320,7 +329,7 @@ final class CoffeeView: PopoverSection {
             PopoverStyle.setWithoutAnimation { self.refreshCup() }
             scheduleRotation()
         } else {
-            level.removeAnimation(forKey: "displaySleep")
+            countdown.stop()
             stopPour()
             stopRotation()
         }
@@ -351,7 +360,15 @@ final class CoffeeView: PopoverSection {
     }
 
     @objc private func toggleManual() {
-        if state.manual == nil { start(.minutes30) } else { controller?.stopManual() }
+        if state.availability == .battery {
+            let initialWidth = filledWidth
+            controller?.extendBattery()
+            playPour(from: initialWidth)
+        } else if state.manual == nil {
+            start(.minutes30)
+        } else {
+            controller?.stopManual()
+        }
     }
 
     private func start(_ duration: CoffeeDuration) {
@@ -363,12 +380,16 @@ final class CoffeeView: PopoverSection {
     }
 
     @objc private func showTimes() {
+        if state.availability == .battery {
+            controller?.stopManual()
+            return
+        }
         durationMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: timeButton)
     }
 
     func durationMenu() -> NSMenu {
         let menu = NSMenu()
-        for (index, duration) in CoffeeDuration.allCases.enumerated() {
+        for (index, duration) in CoffeeDuration.menuChoices.enumerated() {
             let item = menu.addItem(withTitle: duration.title, action: #selector(chooseDuration(_:)), keyEquivalent: "")
             item.target = self
             item.tag = index
@@ -383,7 +404,7 @@ final class CoffeeView: PopoverSection {
 
     @objc private func stopManual() { controller?.stopManual() }
 
-    @objc private func chooseDuration(_ sender: NSMenuItem) { start(CoffeeDuration.allCases[sender.tag]) }
+    @objc private func chooseDuration(_ sender: NSMenuItem) { start(CoffeeDuration.menuChoices[sender.tag]) }
 
     @objc private func showApps() {
         applicationMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: appsButton)
@@ -454,6 +475,7 @@ final class CoffeeView: PopoverSection {
 private extension CoffeeDuration {
     var title: String {
         switch self {
+        case .battery: return "On Battery"
         case .minutes30: return "30 Minutes"
         case .hour: return "1 Hour"
         case .twoHours: return "2 Hours"

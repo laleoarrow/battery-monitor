@@ -939,6 +939,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     private let colorSchemePopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let logoPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let dockPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
+    private let countdownPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let scrollbarPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private var appearanceObserver: NSObjectProtocol?
 #if !WATTSON_APP_STORE
@@ -1605,6 +1606,31 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         scrollbarRow.addSubview(scrollbarLabel)
         scrollbarRow.addSubview(scrollbarPopup)
         scrollbarPopup.focusScrollView = scrollbarRow
+
+        countdownPopup.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-style")
+        countdownPopup.setAccessibilityLabel("Display Sleep Countdown")
+        countdownPopup.setAccessibilityHelp(
+            "Choose the countdown style in Keep Awake when running on battery."
+        )
+        countdownPopup.font = .systemFont(ofSize: 12)
+        countdownPopup.controlSize = .small
+        countdownPopup.target = self
+        countdownPopup.action = #selector(selectCountdownStyle(_:))
+        countdownPopup.translatesAutoresizingMaskIntoConstraints = false
+        for style in Settings.CountdownStyle.allCases {
+            countdownPopup.addItem(withTitle: style.title)
+            countdownPopup.lastItem?.representedObject = style.rawValue
+        }
+        refreshCountdownControls()
+        let countdownLabel = NSTextField(labelWithString: "Display Sleep Countdown")
+        countdownLabel.font = SettingsStyle.primaryFont
+        countdownLabel.textColor = SettingsStyle.primaryText
+        countdownLabel.translatesAutoresizingMaskIntoConstraints = false
+        let countdownRow = NSView()
+        countdownRow.translatesAutoresizingMaskIntoConstraints = false
+        countdownRow.addSubview(countdownLabel)
+        countdownRow.addSubview(countdownPopup)
+        countdownPopup.focusScrollView = countdownRow
         let box = SettingsAdaptiveBorderBox(increaseContrast: dependencies.increaseContrast)
         box.boxType = .custom
         box.titlePosition = .noTitle
@@ -1618,11 +1644,12 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         box.addSubview(logoRow)
         box.addSubview(dockRow)
         box.addSubview(scrollbarRow)
+        box.addSubview(countdownRow)
         option.translatesAutoresizingMaskIntoConstraints = false
         let surface = SettingsGlassSurface(controls: box)
         let section = settingsGroup(title: "Appearance", identifier: "settings.general.appearance",
                                     content: surface)
-        for peerRow in [themeRow, logoRow, dockRow] {
+        for peerRow in [themeRow, logoRow, dockRow, scrollbarRow] {
             let separator = NSBox()
             separator.boxType = .separator
             separator.translatesAutoresizingMaskIntoConstraints = false
@@ -1642,7 +1669,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             switchSlot.heightAnchor.constraint(equalToConstant: SettingsStyle.toggleSize.height),
             liquidGlassSwitch.centerXAnchor.constraint(equalTo: switchSlot.centerXAnchor),
             liquidGlassSwitch.centerYAnchor.constraint(equalTo: switchSlot.centerYAnchor),
-            surface.heightAnchor.constraint(equalToConstant: 44 + SettingsStyle.generalRowHeight + 32 + 32 + 36 + 44 + 60 + 44),
+            surface.heightAnchor.constraint(equalToConstant: 44 + SettingsStyle.generalRowHeight + 32 + 32 + 36 + 44 + 60 + 44 + 44),
             themeRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             themeRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             themeRow.topAnchor.constraint(equalTo: box.topAnchor),
@@ -1721,13 +1748,23 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             scrollbarRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             scrollbarRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             scrollbarRow.topAnchor.constraint(equalTo: dockRow.bottomAnchor),
-            scrollbarRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            scrollbarRow.heightAnchor.constraint(equalToConstant: 44),
             scrollbarLabel.leadingAnchor.constraint(equalTo: themeLabel.leadingAnchor),
             scrollbarLabel.centerYAnchor.constraint(equalTo: scrollbarRow.centerYAnchor),
             scrollbarLabel.trailingAnchor.constraint(lessThanOrEqualTo: scrollbarPopup.leadingAnchor, constant: -12),
             scrollbarPopup.trailingAnchor.constraint(equalTo: liquidGlassStylePopup.trailingAnchor),
             scrollbarPopup.centerYAnchor.constraint(equalTo: scrollbarLabel.centerYAnchor),
             scrollbarPopup.widthAnchor.constraint(equalTo: liquidGlassStylePopup.widthAnchor),
+            countdownRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            countdownRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            countdownRow.topAnchor.constraint(equalTo: scrollbarRow.bottomAnchor),
+            countdownRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            countdownLabel.leadingAnchor.constraint(equalTo: themeLabel.leadingAnchor),
+            countdownLabel.centerYAnchor.constraint(equalTo: countdownRow.centerYAnchor),
+            countdownLabel.trailingAnchor.constraint(lessThanOrEqualTo: countdownPopup.leadingAnchor, constant: -12),
+            countdownPopup.trailingAnchor.constraint(equalTo: liquidGlassStylePopup.trailingAnchor),
+            countdownPopup.centerYAnchor.constraint(equalTo: countdownLabel.centerYAnchor),
+            countdownPopup.widthAnchor.constraint(equalTo: liquidGlassStylePopup.widthAnchor),
         ])
         return section
     }
@@ -1770,6 +1807,20 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         guard let value = sender.selectedItem?.representedObject as? String,
               let style = Settings.DockIconStyle(rawValue: value) else { return }
         Settings.dockIconStyle = style
+    }
+
+    @objc private func selectCountdownStyle(_ sender: NSPopUpButton) {
+        guard let value = sender.selectedItem?.representedObject as? String,
+              let style = Settings.CountdownStyle(rawValue: value) else { return }
+        Settings.countdownStyle = style
+    }
+
+    private func refreshCountdownControls() {
+        if let item = countdownPopup.itemArray.first(where: {
+            $0.representedObject as? String == Settings.countdownStyle.rawValue
+        }) {
+            countdownPopup.select(item)
+        }
     }
 
     @objc private func selectScrollbarStyle(_ sender: NSPopUpButton) {
@@ -1917,6 +1968,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             if change == .liquidGlassAppearance || change == .liquidGlassTransparency || change == .popoverArrow || change == .colorScheme { self?.refreshAppearanceControls() }
             if change == .inAppLogoStyle { self?.refreshLogoControls() }
             if change == nil || change == .dockIconStyle { self?.refreshDockControls() }
+            if change == nil || change == .countdownStyle { self?.refreshCountdownControls() }
             if change == nil || change == .scrollbarStyle { self?.refreshScrollbarControls() }
         }
         displayOptionsObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -2887,7 +2939,7 @@ private final class MenuBarIconSettingsSectionController: NSObject,
             switch change {
             case .menuBarIconStyle, .menuBarPercentage:
                 self.refreshSelection()
-            case .checkForUpdatesOnLaunch, .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .coffeeConfiguration, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .scrollbarStyle, .inAppLogoStyle, .dockIconStyle:
+            case .checkForUpdatesOnLaunch, .module, .moduleOrder, .ringMetrics, .topProcessCount, .topProcessesCompact, .processWhitelist, .coffeeConfiguration, .liquidGlassAppearance, .liquidGlassTransparency, .popoverArrow, .colorScheme, .countdownStyle, .scrollbarStyle, .inAppLogoStyle, .dockIconStyle:
                 break
             }
         }

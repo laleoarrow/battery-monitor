@@ -355,6 +355,8 @@ final class StatusItemController: NSObject, NSMenuItemValidation {
             switch notification.userInfo?[Settings.changeUserInfoKey] as? Settings.Change {
             case .menuBarPercentage, .menuBarIconStyle:
                 self?.refreshStatusItem()
+            case .countdownStyle:
+                break
             case .coffeeConfiguration:
                 if self?.hasUsableSnapshot == false { self?.refreshStatusItem() }
 #if !WATTSON_APP_STORE

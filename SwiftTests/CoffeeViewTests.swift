@@ -49,8 +49,28 @@ final class CoffeeViewTests: XCTestCase {
                                    (.locked, "Locked")] {
             row.present(state(availability: condition))
             XCTAssertEqual(row.descriptionForTest, label)
-            XCTAssertEqual(row.subviews.compactMap { ($0 as? NSButton)?.isEnabled }, [false, false, true])
+            XCTAssertEqual(row.subviews.compactMap { ($0 as? NSButton)?.isEnabled }, [condition == .battery, false, true])
         }
+    }
+
+    func testBatteryExtensionReplacesCountdownUntilStopped() {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        row.present(state(availability: .battery))
+        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 30, prevented: false))
+        let buttons = row.subviews.compactMap { $0 as? NSButton }
+        XCTAssertTrue(buttons[0].isEnabled)
+        XCTAssertFalse(buttons[1].isEnabled)
+        row.present(CoffeeState(availability: .battery, manual: .battery(3600), deadline: CoffeeClock.now + 3500,
+                                matchedIDs: [], isActive: true, failed: false))
+        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 31, prevented: false))
+        XCTAssertEqual(row.descriptionForTest, "58:20")
+        XCTAssertTrue(buttons[0].isEnabled)
+        XCTAssertTrue(buttons[1].isEnabled)
+        XCTAssertEqual(buttons[1].toolTip, "Stop Keep Awake")
+        row.present(state(availability: .battery))
+        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 0, prevented: false))
+        XCTAssertEqual(row.descriptionForTest, "≈ 02:00")
     }
 
     func testDisplaySleepEstimate() {
@@ -70,21 +90,43 @@ final class CoffeeViewTests: XCTestCase {
         row.setAnimationsEnabled(true)
         row.present(state(availability: .battery))
         let track = try XCTUnwrap(row.layer?.sublayers?.first { $0.frame == CoffeePour.trough })
-        let level = try XCTUnwrap(track.sublayers?.first?.mask as? CAShapeLayer)
-        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 60, prevented: false))
-        XCTAssertEqual(row.descriptionForTest, "≈ 01:00")
-        XCTAssertEqual(level.path?.boundingBoxOfPath.width, track.bounds.width / 2)
-        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 61, prevented: false))
-        XCTAssertEqual(level.animation(forKey: "displaySleep")?.duration, 0.18)
-        row.setAnimationsEnabled(false)
-        XCTAssertNil(level.animation(forKey: "displaySleep"))
-        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 62, prevented: false))
-        XCTAssertNil(level.animation(forKey: "displaySleep"))
-        row.setAnimationsEnabled(true)
-        row.applyDisplayEstimate(.estimate(minutes: 2, idle: 0, prevented: false))
-        XCTAssertEqual(level.path?.boundingBoxOfPath.width, track.bounds.width)
-        row.setPresentationActive(false)
-        XCTAssertNil(level.animation(forKey: "displaySleep"))
+        let well = try XCTUnwrap(row.layer?.sublayers?.first { $0.frame == CGRect(x: 0, y: 13, width: 28, height: 28) })
+        let cup = try XCTUnwrap(row.subviews.compactMap { $0 as? NSButton }.first)
+        let hitArea = cup.frame
+        for style in Settings.CountdownStyle.allCases {
+            Settings.countdownStyle = style
+            row.refreshAppearance()
+            row.setAnimationsEnabled(true)
+            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 60, prevented: false))
+            XCTAssertEqual(row.descriptionForTest, "≈ 01:00")
+            XCTAssertEqual(cup.frame, hitArea)
+            let fill = try XCTUnwrap(track.sublayers?.compactMap { $0 as? CAGradientLayer }.last)
+            let ring = try XCTUnwrap(well.sublayers?.last as? CAShapeLayer)
+            XCTAssertEqual(ring.isHidden, style != .ring)
+            XCTAssertEqual(fill.isHidden, style == .ring)
+            let length = style == .glass ? track.bounds.width : track.bounds.width - 24
+            if style == .ring { XCTAssertEqual(ring.strokeEnd, 0.5) }
+            else { XCTAssertEqual(fill.bounds.width, length / 2) }
+            let progress: CALayer = style == .ring ? ring : fill
+            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 61, prevented: false))
+            XCTAssertEqual(progress.animation(forKey: "displaySleep")?.duration, 1)
+            row.setAnimationsEnabled(false)
+            XCTAssertNil(progress.animation(forKey: "displaySleep"))
+            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 62, prevented: false))
+            XCTAssertNil(progress.animation(forKey: "displaySleep"))
+            row.setAnimationsEnabled(true)
+            row.applyDisplayEstimate(.estimate(minutes: 2, idle: 0, prevented: false))
+            XCTAssertEqual(progress.animation(forKey: "displaySleep")?.duration, 0.36)
+            if style == .ring { XCTAssertEqual(ring.strokeEnd, 1) }
+            else { XCTAssertEqual(fill.bounds.width, length) }
+            row.setPresentationActive(false)
+            XCTAssertNil(progress.animation(forKey: "displaySleep"))
+            XCTAssertTrue(progress.isHidden)
+            row.setPresentationActive(true)
+        }
+        row.present(state())
+        XCTAssertTrue(cup.isEnabled)
+        XCTAssertEqual(cup.frame, hitArea)
     }
 
     func testDisplaySleepRowAcrossPowerStates() throws {
