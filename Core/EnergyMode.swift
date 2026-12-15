@@ -299,6 +299,16 @@ enum EnergyModeController {
         timeout: TimeInterval = liveModeTimeout,
         maximumOutputBytes: Int = maximumLiveModeOutputBytes
     ) -> EnergyMode? {
+        liveOutput(executableURL: executableURL, arguments: arguments, timeout: timeout,
+                   maximumOutputBytes: maximumOutputBytes).flatMap(mode(fromLiveOutput:))
+    }
+
+    static func liveOutput(
+        executableURL: URL = URL(fileURLWithPath: "/usr/bin/pmset"),
+        arguments: [String] = ["-g", "live"],
+        timeout: TimeInterval = liveModeTimeout,
+        maximumOutputBytes: Int = maximumLiveModeOutputBytes
+    ) -> String? {
         let process = Process()
         process.executableURL = executableURL
         process.arguments = arguments
@@ -370,7 +380,7 @@ enum EnergyModeController {
         guard process.terminationStatus == 0,
               let text = String(data: data, encoding: .utf8) else { return nil }
 
-        return mode(fromLiveOutput: text)
+        return text
     }
 
     private static func stopLiveModeProcess(_ process: Process) {

@@ -23,6 +23,8 @@ final class CoffeeView: PopoverSection {
     private var active = false
     private var motion = false
     private var rotation: Timer?
+    private var displayMinutes: Int?
+    private var displayRequest: UUID?
 
     init() {
         super.init(height: Self.preferredHeight)
@@ -132,7 +134,7 @@ final class CoffeeView: PopoverSection {
             tint = color
             refreshAppearance()
         }
-        if active && state.deadline != nil { updateTime() }
+        if active && (state.deadline != nil || state.availability == .battery) { updateTime() }
     }
 
     override func refreshAppearance() {
@@ -182,6 +184,26 @@ final class CoffeeView: PopoverSection {
         appsButton.setAccessibilityLabel(appsButton.toolTip)
         appsButton.setAccessibilityValue(Settings.coffeeAutomaticMode == .off ? "Off" : "On")
         title.stringValue = state.isActive ? "Awake" : "Keep Awake"
+#if !WATTSON_APP_STORE
+        if state.availability == .battery {
+            title.stringValue = "Display off in"
+            timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Connect power to use Keep Awake."
+            if active && displayRequest == nil {
+                let request = UUID()
+                displayRequest = request
+                DispatchQueue.global(qos: .utility).async { [weak self] in
+                    let minutes = EnergyModeController.liveOutput().flatMap(DisplaySleep.minutes(from:))
+                    DispatchQueue.main.async {
+                        guard let self, self.displayRequest == request else { return }
+                        self.displayMinutes = minutes
+                        self.updateTime()
+                    }
+                }
+            }
+        } else {
+            resetDisplayEstimate()
+        }
+#endif
         title.textColor = ready ? PopoverStyle.primaryText : PopoverStyle.secondaryText
         disclosure.isHidden = !ready
         hover.update(regions: [.init(rect: well.frame, enabled: ready, cornerRadius: 8),
@@ -210,12 +232,22 @@ final class CoffeeView: PopoverSection {
                      animated: active && motion && state.availability == .ready && !state.failed)
     }
 
+    private func resetDisplayEstimate() {
+        displayRequest = nil
+        displayMinutes = nil
+    }
+
     private func updateTime() {
         var fraction: CGFloat = 0
         let description: String
         switch state.availability {
         case .locked: description = "Locked"
-        case .battery: description = "Connect power"
+        case .battery:
+#if WATTSON_APP_STORE
+            description = "Connect power"
+#else
+            description = displayMinutes.map(DisplaySleep.current(minutes:)) ?? "—"
+#endif
         case .unknown: description = "Power unknown"
         case .ready:
             if state.failed {
@@ -235,7 +267,8 @@ final class CoffeeView: PopoverSection {
             }
         }
         value.stringValue = description
-        timeButton.setAccessibilityLabel("\(title.stringValue), \(description). Choose duration")
+        let action = state.availability == .ready ? ". Choose duration" : ""
+        timeButton.setAccessibilityLabel("\(title.stringValue), \(description)\(action)")
         PopoverStyle.setWithoutAnimation {
             self.level.path = CoffeePour.fill(width: self.track.bounds.width * fraction)
         }
@@ -246,7 +279,7 @@ final class CoffeeView: PopoverSection {
         if active { controller?.recheck() }
         self.active = active
         hover.setPresentationActive(active)
-        if active { render() } else { stopPour(); stopRotation() }
+        if active { render() } else { resetDisplayEstimate(); stopPour(); stopRotation() }
     }
 
     func setAnimationsEnabled(_ enabled: Bool) {

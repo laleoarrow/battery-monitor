@@ -45,12 +45,44 @@ final class CoffeeViewTests: XCTestCase {
         row.present(state(.hour, seconds: 300, failed: true), pour: true)
         XCTAssertEqual(row.descriptionForTest, "Failed · Retrying")
         XCTAssertFalse(row.isPouringForTest)
-        for (condition, label) in [(CoffeeAvailability.battery, "Connect power"), (.unknown, "Power unknown"),
+        for (condition, label) in [(CoffeeAvailability.battery, "—"), (.unknown, "Power unknown"),
                                    (.locked, "Locked")] {
             row.present(state(availability: condition))
             XCTAssertEqual(row.descriptionForTest, label)
             XCTAssertEqual(row.subviews.compactMap { ($0 as? NSButton)?.isEnabled }, [false, false, true])
         }
+    }
+
+    func testDisplaySleepEstimate() {
+        XCTAssertEqual(DisplaySleep.minutes(from: " disksleep 10\n displaysleep 2 (sleep prevented by App)"), 2)
+        XCTAssertNil(DisplaySleep.minutes(from: "sleep 1"))
+        XCTAssertNil(DisplaySleep.minutes(from: "displaysleep -1"))
+        XCTAssertEqual(DisplaySleep.estimate(minutes: 2, idle: 31.3, prevented: false), "≈ 01:29")
+        XCTAssertEqual(DisplaySleep.estimate(minutes: 2, idle: 0, prevented: false), "≈ 02:00")
+        XCTAssertEqual(DisplaySleep.estimate(minutes: 2, idle: 121, prevented: false), "Pending")
+        XCTAssertEqual(DisplaySleep.estimate(minutes: 2, idle: 10, prevented: true), "Paused")
+        XCTAssertEqual(DisplaySleep.estimate(minutes: 0, idle: 10, prevented: false), "Never")
+    }
+
+    func testDisplaySleepRowAcrossPowerStates() throws {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        let labels = row.subviews.compactMap { $0 as? NSTextField }
+        for snapshot in [
+            PowerSnapshot(percent: 72, batteryW: -15),
+            PowerSnapshot(percent: 13, batteryW: -32.6),
+            PowerSnapshot(percent: 45, batteryW: -8, lowPowerMode: true),
+            PowerSnapshot(percent: 60, plugged: true, batteryW: 12),
+            PowerSnapshot(percent: 100, plugged: true),
+            PowerSnapshot(percent: 60, plugged: true, batteryW: -5)
+        ] {
+            row.present(state(availability: snapshot.plugged ? .ready : .battery))
+            row.update(snapshot: snapshot)
+            let title = try XCTUnwrap(labels.first { $0.stringValue == (snapshot.plugged ? "Keep Awake" : "Display off in") })
+            XCTAssertLessThanOrEqual(title.intrinsicContentSize.width, title.frame.width)
+            if snapshot.plugged { XCTAssertEqual(row.descriptionForTest, "30 min") }
+        }
+        row.setPresentationActive(false)
     }
 
     func testAutomaticTintTracksPowerAndClearsWithoutMaskingManualProgress() throws {
