@@ -25,6 +25,7 @@ final class CoffeeView: PopoverSection {
     private var rotation: Timer?
     private var displayMinutes: Int?
     private var displayRequest: UUID?
+    private var displayEstimate = DisplaySleep.unavailable
 
     init() {
         super.init(height: Self.preferredHeight)
@@ -134,7 +135,8 @@ final class CoffeeView: PopoverSection {
             tint = color
             refreshAppearance()
         }
-        if active && (state.deadline != nil || state.availability == .battery) { updateTime() }
+        if active && state.deadline != nil { updateTime() }
+        refreshDisplayEstimate()
     }
 
     override func refreshAppearance() {
@@ -188,18 +190,7 @@ final class CoffeeView: PopoverSection {
         if state.availability == .battery {
             title.stringValue = "Display off in"
             timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Connect power to use Keep Awake."
-            if active && displayRequest == nil {
-                let request = UUID()
-                displayRequest = request
-                DispatchQueue.global(qos: .utility).async { [weak self] in
-                    let minutes = EnergyModeController.liveOutput().flatMap(DisplaySleep.minutes(from:))
-                    DispatchQueue.main.async {
-                        guard let self, self.displayRequest == request else { return }
-                        self.displayMinutes = minutes
-                        self.updateTime()
-                    }
-                }
-            }
+            refreshDisplayEstimate()
         } else {
             resetDisplayEstimate()
         }
@@ -232,7 +223,47 @@ final class CoffeeView: PopoverSection {
                      animated: active && motion && state.availability == .ready && !state.failed)
     }
 
+    private func refreshDisplayEstimate() {
+#if !WATTSON_APP_STORE
+        guard active, state.availability == .battery, displayRequest == nil, displayMinutes != 0 else { return }
+        let request = UUID()
+        displayRequest = request
+        let cached = displayMinutes
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let minutes = cached ?? DisplaySleep.timeoutMinutes()
+            let estimate = minutes.map(DisplaySleep.current(minutes:)) ?? .unavailable
+            DispatchQueue.main.async {
+                guard let self, self.displayRequest == request else { return }
+                // A failed timeout lookup retries only on the next presentation.
+                if minutes != nil { self.displayRequest = nil }
+                self.displayMinutes = minutes
+                self.applyDisplayEstimate(estimate)
+            }
+        }
+#endif
+    }
+
+    func applyDisplayEstimate(_ estimate: DisplaySleep) {
+        guard active, state.availability == .battery, displayEstimate != estimate else { return }
+        let previous = displayEstimate.fraction
+        displayEstimate = estimate
+        let start = level.presentation()?.path ?? level.path
+        updateTime()
+        guard motion, previous > 0, estimate.fraction > 0, previous != estimate.fraction else {
+            level.removeAnimation(forKey: "displaySleep")
+            return
+        }
+        let transition = CABasicAnimation(keyPath: "path")
+        transition.fromValue = start
+        transition.toValue = level.path
+        transition.duration = 0.18
+        level.add(transition, forKey: "displaySleep")
+    }
+
     private func resetDisplayEstimate() {
+        guard displayRequest != nil || displayMinutes != nil || displayEstimate != .unavailable else { return }
+        level.removeAnimation(forKey: "displaySleep")
+        displayEstimate = .unavailable
         displayRequest = nil
         displayMinutes = nil
     }
@@ -246,7 +277,8 @@ final class CoffeeView: PopoverSection {
 #if WATTSON_APP_STORE
             description = "Connect power"
 #else
-            description = displayMinutes.map(DisplaySleep.current(minutes:)) ?? "—"
+            description = displayEstimate.text
+            fraction = displayEstimate.fraction
 #endif
         case .unknown: description = "Power unknown"
         case .ready:
@@ -288,6 +320,7 @@ final class CoffeeView: PopoverSection {
             PopoverStyle.setWithoutAnimation { self.refreshCup() }
             scheduleRotation()
         } else {
+            level.removeAnimation(forKey: "displaySleep")
             stopPour()
             stopRotation()
         }
