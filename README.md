@@ -58,12 +58,14 @@ where it is going, and how the picture has changed over the last two minutes.
 
 ## Keep Awake
 
-On external power, hover over the idle moon and click the cup to keep the Mac awake for 30 minutes. Click again
+On external power, hover over the moon and click the cup to keep the Mac awake
+for 30 minutes. Click again
 to stop the timer, or use the time bar to restart it for 30 minutes, one hour,
 two hours, or until stopped. Click the app icon to keep your Mac awake while
 selected apps run or whenever it is plugged in. Click the selected option
 again to turn it off. You can add or remove apps. Codex is preselected, and
-minimized apps still count.
+minimized apps still count. The moon with **Ready · Automatic** means automatic
+Keep Awake is active and the manual timer is available.
 
 On battery, the bar estimates time until display sleep. In Settings → Modules → Keep Awake → Countdown…,
 choose Glass, Line or Digits Only for Display Sleep Countdown. Toggle Show Ring

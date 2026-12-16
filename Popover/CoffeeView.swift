@@ -197,7 +197,7 @@ final class CoffeeView: PopoverSection {
     private var showsCountdown: Bool { state.availability == .battery && state.manual == nil }
 
     private var canShowMoon: Bool {
-        showsCountdown || (state.availability == .ready && !state.isActive && state.manual == nil && !state.failed)
+        showsCountdown || (state.availability == .ready && state.manual == nil && !state.failed)
     }
 
     private func render() {
@@ -212,7 +212,10 @@ final class CoffeeView: PopoverSection {
         appsButton.toolTip = "Manage automatic keep awake"
         appsButton.setAccessibilityLabel(appsButton.toolTip)
         appsButton.setAccessibilityValue(Settings.coffeeAutomaticMode == .off ? "Off" : "On")
-        title.stringValue = state.isActive ? "Awake" : "Keep Awake"
+        title.stringValue = "Keep Awake"
+        if state.isActive {
+            title.stringValue = state.manual == nil ? "Ready" : "Awake"
+        }
         if showsCountdown {
             title.stringValue = "Display off in"
             timeButton.toolTip = "Estimated from inactivity. Lock timing may differ. Click the moon to keep awake for 30 minutes."

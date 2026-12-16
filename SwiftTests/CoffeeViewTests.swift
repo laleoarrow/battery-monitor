@@ -65,7 +65,7 @@ final class CoffeeViewTests: XCTestCase {
         XCTAssertEqual(track.sublayers, layers)
     }
 
-    func testPluggedInMoonOnlyAppearsWhenIdle() throws {
+    func testPluggedInMoonYieldsToHoverAndManualSessions() throws {
         let row = CoffeeView()
         let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)
         let rotor = row.rotorForTest
@@ -81,13 +81,40 @@ final class CoffeeViewTests: XCTestCase {
         XCTAssertNotNil(rotor.animation(forKey: "flip"))
         hover.onRegionChange?(nil)
         XCTAssertEqual(moon.opacity, 1)
-        for session in [state(.hour, seconds: 1664), state(.indefinite), state(apps: ["com.openai.codex"])] {
+        for session in [state(.hour, seconds: 1664), state(.indefinite)] {
             row.present(session)
             hover.onRegionChange?(nil)
             XCTAssertEqual(cup.opacity, 1)
             XCTAssertEqual(moon.opacity, 0)
             row.present(state())
             XCTAssertEqual(moon.opacity, 1)
+        }
+        row.setPresentationActive(false)
+    }
+
+    func testAutomaticShowsReadyMoonUntilManualSessionStarts() throws {
+        let row = CoffeeView()
+        let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)
+        let moon = try XCTUnwrap(row.rotorForTest.sublayers?.first)
+        let labels = row.subviews.compactMap { $0 as? NSTextField }
+        row.setPresentationActive(true)
+        for ids in [[], ["com.openai.codex"]] {
+            let automatic = CoffeeState(availability: .ready, manual: nil, deadline: nil,
+                                        matchedIDs: ids, isActive: true, failed: false)
+            row.present(automatic)
+            XCTAssertTrue(labels.contains { $0.stringValue == "Ready" })
+            XCTAssertEqual(row.descriptionForTest, "Automatic")
+            XCTAssertEqual(moon.opacity, 1)
+            XCTAssertNotNil(moon.contents)
+            hover.onRegionChange?(0)
+            XCTAssertEqual(moon.opacity, 0)
+            row.present(state(.hour, seconds: 1664, apps: ids))
+            hover.onRegionChange?(nil)
+            XCTAssertEqual(moon.opacity, 0)
+            XCTAssertTrue(labels.contains { $0.stringValue == "Awake" })
+            row.present(automatic)
+            XCTAssertEqual(moon.opacity, 1)
+            XCTAssertTrue(labels.contains { $0.stringValue == "Ready" })
         }
         row.setPresentationActive(false)
     }
