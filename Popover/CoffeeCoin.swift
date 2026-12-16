@@ -37,6 +37,46 @@ struct CoffeeApp {
     }
 }
 
+extension CATransformLayer {
+    func installCoffeeRotor(in host: CALayer) {
+        var perspective = CATransform3DIdentity
+        perspective.m34 = -1 / 160
+        host.sublayerTransform = perspective
+        frame = host.bounds
+        host.addSublayer(self)
+    }
+
+    func turnCoffeeFace(back: Bool, animated: Bool) {
+        var target: CGFloat = back ? .pi : 0
+        var start = target - .pi
+        // On a hover reversal keep the signed angle, including the negative half-turn.
+        if animated, let previous = animation(forKey: "flip") as? CABasicAnimation {
+            if let current = presentation()?.transform {
+                start = atan2(-current.m13, current.m11)
+            } else if let queued = previous.fromValue as? NSNumber {
+                // The pointer may leave before the compositor presents the first frame.
+                start = CGFloat(queued.doubleValue)
+            }
+            if back && start < 0 { target = -.pi }
+        }
+        PopoverStyle.setWithoutAnimation {
+            self.transform = CATransform3DMakeRotation(target, 0, 1, 0)
+        }
+        guard animated, abs(target - start) > 0.001 else {
+            removeAnimation(forKey: "flip")
+            return
+        }
+        let turn = CABasicAnimation(keyPath: "transform.rotation.y")
+        turn.fromValue = start
+        turn.toValue = target
+        turn.beginTime = convertTime(CACurrentMediaTime(), from: nil)
+        turn.fillMode = .backwards
+        turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.38, 0.02, 0.28, 1)
+        turn.duration = 0.72 * Double(abs(target - start) / .pi)
+        add(turn, forKey: "flip")
+    }
+}
+
 /// Two outward-facing surfaces share a single perspective transform. Backface
 /// culling switches the visible app exactly at the edge, even on a dropped frame.
 final class CoffeeCoin {
@@ -52,11 +92,7 @@ final class CoffeeCoin {
 
     init() {
         layer.frame = CGRect(x: PopoverStyle.contentWidth - 28, y: 13, width: 28, height: 28)
-        var perspective = CATransform3DIdentity
-        perspective.m34 = -1 / 160
-        layer.sublayerTransform = perspective
-        rotor.frame = layer.bounds
-        layer.addSublayer(rotor)
+        rotor.installCoffeeRotor(in: layer)
         edge.frame = CGRect(x: 13, y: 0, width: 2, height: 28)
         edge.cornerRadius = 1
         edge.transform = CATransform3DMakeRotation(.pi / 2, 0, 1, 0)
@@ -110,19 +146,7 @@ final class CoffeeCoin {
         var rect = CGRect(x: 0, y: 0, width: 48, height: 48)
         if animated { front = 1 - front }
         icons[front].contents = image?.cgImage(forProposedRect: &rect, context: nil, hints: nil)
-        let angle = CGFloat(front) * .pi
-        rotor.transform = CATransform3DMakeRotation(angle, 0, 1, 0)
-        if animated {
-            let turn = CABasicAnimation(keyPath: "transform.rotation.y")
-            turn.fromValue = angle - .pi
-            turn.toValue = angle
-            // Keep the outgoing face visible while the compositor queues this turn.
-            turn.beginTime = rotor.convertTime(CACurrentMediaTime(), from: nil)
-            turn.fillMode = .backwards
-            turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.38, 0.02, 0.28, 1)
-            turn.duration = 0.72
-            rotor.add(turn, forKey: "flip")
-        }
+        rotor.turnCoffeeFace(back: front == 1, animated: animated)
     }
 
     func stop() { rotor.removeAnimation(forKey: "flip") }

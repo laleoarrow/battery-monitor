@@ -56,7 +56,9 @@ final class CoffeeView: PopoverSection {
         stream.lineCap = .round
         stream.lineWidth = 0
         layer?.addSublayer(stream)
-        rotor.frame = well.frame
+        let iconHost = CALayer()
+        iconHost.frame = well.frame
+        rotor.installCoffeeRotor(in: iconHost)
         cup.layer.position = CGPoint(x: 14, y: 14)
         cup.layer.isDoubleSided = false
         moon.frame = rotor.bounds.insetBy(dx: 4, dy: 4)
@@ -66,7 +68,7 @@ final class CoffeeView: PopoverSection {
         moon.isDoubleSided = false
         rotor.addSublayer(moon)
         rotor.addSublayer(cup.layer)
-        layer?.addSublayer(rotor)
+        layer?.addSublayer(iconHost)
         layer?.addSublayer(coin.layer)
 
         title.font = .systemFont(ofSize: 12, weight: .medium)
@@ -249,39 +251,16 @@ final class CoffeeView: PopoverSection {
         scheduleRotation()
     }
 
-    private func stopFlip() {
-        rotor.removeAnimation(forKey: "flip")
-        moon.removeAnimation(forKey: "outgoing")
-        cup.layer.removeAnimation(forKey: "outgoing")
-    }
-
     private func updateCupFace(hovering: Bool, animated: Bool) {
         let showMoon = active && canShowMoon && !hovering
-        let flip = animated && motion
-        if animated && showMoon == moonFacing { return }
-        moonFacing = showMoon
-        let target: CGFloat = showMoon ? .pi : 0
-        // Read the current turn before reversing if the pointer crosses back mid-flip.
-        let start = acos(min(1, max(-1, (rotor.presentation() ?? rotor).transform.m11)))
-        stopFlip()
-        PopoverStyle.setWithoutAnimation {
-            self.moon.opacity = showMoon ? 1 : 0
-            self.cup.layer.opacity = showMoon ? 0 : (self.cupButton.isEnabled ? 1 : 0.56)
-            self.rotor.transform = CATransform3DMakeRotation(target, 0, 1, 0)
+        if !animated {
+            PopoverStyle.setWithoutAnimation {
+                self.cup.layer.opacity = self.cupButton.isEnabled ? 1 : 0.56
+            }
         }
-        guard flip, abs(target - start) > 0.001 else { return }
-        let turn = CABasicAnimation(keyPath: "transform.rotation.y")
-        turn.fromValue = start
-        turn.toValue = target
-        turn.duration = 0.30 * abs(target - start) / .pi
-        turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.38, 0.02, 0.28, 1)
-        rotor.add(turn, forKey: "flip")
-        // Let backface culling switch faces during the turn only.
-        let outgoing = CABasicAnimation(keyPath: "opacity")
-        outgoing.fromValue = 1
-        outgoing.toValue = 1
-        outgoing.duration = turn.duration
-        (showMoon ? cup.layer : moon).add(outgoing, forKey: "outgoing")
+        if showMoon == moonFacing && active && canShowMoon { return }
+        moonFacing = showMoon
+        rotor.turnCoffeeFace(back: showMoon, animated: animated && motion)
     }
 
     private func refreshMoon(color: NSColor, compact: Bool) {
@@ -418,7 +397,7 @@ final class CoffeeView: PopoverSection {
             PopoverStyle.setWithoutAnimation { self.refreshCup() }
             scheduleRotation()
         } else {
-            stopFlip()
+            rotor.removeAnimation(forKey: "flip")
             if active && showsCountdown { countdown.stop() }
             stopPour()
             stopRotation()
