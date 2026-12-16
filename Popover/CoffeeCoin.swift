@@ -71,8 +71,12 @@ extension CATransformLayer {
         turn.toValue = target
         turn.beginTime = convertTime(CACurrentMediaTime(), from: nil)
         turn.fillMode = .backwards
-        turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.38, 0.02, 0.28, 1)
-        turn.duration = 0.72 * Double(abs(target - start) / .pi)
+        let fraction = Double(abs(target - start) / .pi)
+        // A reversal is already in motion. Skip the slow lead-in of a full turn.
+        turn.timingFunction = fraction < 0.999
+            ? CAMediaTimingFunction(name: .easeOut)
+            : CAMediaTimingFunction(controlPoints: 0.38, 0.02, 0.28, 1)
+        turn.duration = max(0.20, 0.72 * fraction)
         add(turn, forKey: "flip")
     }
 }

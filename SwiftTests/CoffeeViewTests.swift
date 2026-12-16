@@ -90,6 +90,21 @@ final class CoffeeViewTests: XCTestCase {
         row.setPresentationActive(false)
     }
 
+    func testMoonDoesNotRunHiddenWaterAnimation() {
+        let row = CoffeeView()
+        row.setPresentationActive(true)
+        row.setAnimationsEnabled(true)
+        for ids in [[], ["com.openai.codex"]] {
+            row.present(state(apps: ids))
+            XCTAssertFalse(row.hasScheduledWorkForTest)
+            row.present(state(.hour, seconds: 900, apps: ids))
+            XCTAssertTrue(row.hasScheduledWorkForTest)
+            row.present(state(apps: ids))
+            XCTAssertFalse(row.hasScheduledWorkForTest)
+        }
+        row.setPresentationActive(false)
+    }
+
     func testAutomaticShowsReadyMoonUntilManualSessionStarts() throws {
         let row = CoffeeView()
         let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)

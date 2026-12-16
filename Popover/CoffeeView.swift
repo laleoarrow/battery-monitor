@@ -277,8 +277,8 @@ final class CoffeeView: PopoverSection {
     }
 
     private func refreshCup() {
-        cup.setLevel(poured: state.isActive && state.manual != nil,
-                     animated: active && motion && state.availability == .ready && !state.failed)
+        let poured = state.isActive && state.manual != nil
+        cup.setLevel(poured: poured, animated: poured && active && motion && state.availability == .ready)
     }
 
     private func refreshDisplayEstimate() {
