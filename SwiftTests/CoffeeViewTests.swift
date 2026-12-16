@@ -65,6 +65,33 @@ final class CoffeeViewTests: XCTestCase {
         XCTAssertEqual(track.sublayers, layers)
     }
 
+    func testPluggedInMoonOnlyAppearsWhenIdle() throws {
+        let row = CoffeeView()
+        let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)
+        let rotor = row.rotorForTest
+        let moon = try XCTUnwrap(rotor.sublayers?.first)
+        let cup = try XCTUnwrap(rotor.sublayers?.last)
+        row.setPresentationActive(true)
+        row.setAnimationsEnabled(true)
+        row.present(state())
+        XCTAssertNotNil(moon.contents)
+        XCTAssertEqual(moon.opacity, 1)
+        hover.onRegionChange?(0)
+        XCTAssertEqual(cup.opacity, 1)
+        XCTAssertNotNil(rotor.animation(forKey: "flip"))
+        hover.onRegionChange?(nil)
+        XCTAssertEqual(moon.opacity, 1)
+        for session in [state(.hour, seconds: 1664), state(.indefinite), state(apps: ["com.openai.codex"])] {
+            row.present(session)
+            hover.onRegionChange?(nil)
+            XCTAssertEqual(cup.opacity, 1)
+            XCTAssertEqual(moon.opacity, 0)
+            row.present(state())
+            XCTAssertEqual(moon.opacity, 1)
+        }
+        row.setPresentationActive(false)
+    }
+
     func testMoonFlipsOnCupHoverAndYieldsToManualPour() throws {
         let row = CoffeeView()
         let hover = try XCTUnwrap(row.subviews.compactMap { $0 as? FooterHoverFeedbackView }.first)
@@ -110,8 +137,8 @@ final class CoffeeViewTests: XCTestCase {
             hover.onRegionChange?(nil)
             XCTAssertEqual(moon.opacity, 1)
             row.present(state())
-            XCTAssertEqual(cup.opacity, 1)
-            XCTAssertEqual(moon.opacity, 0)
+            XCTAssertEqual(cup.opacity, 0)
+            XCTAssertEqual(moon.opacity, 1)
         }
         row.setPresentationActive(false)
         XCTAssertNil(rotor.animation(forKey: "flip"))
@@ -213,6 +240,9 @@ final class CoffeeViewTests: XCTestCase {
             row.update(snapshot: snapshot)
             let title = try XCTUnwrap(labels.first { $0.stringValue == (snapshot.plugged ? "Keep Awake" : "Display off in") })
             XCTAssertLessThanOrEqual(title.intrinsicContentSize.width, title.frame.width)
+            let moon = try XCTUnwrap(row.rotorForTest.sublayers?.first)
+            XCTAssertEqual(moon.opacity, 1)
+            XCTAssertNotNil(moon.contents)
             if snapshot.plugged { XCTAssertEqual(row.descriptionForTest, "30 min") }
         }
         row.setPresentationActive(false)

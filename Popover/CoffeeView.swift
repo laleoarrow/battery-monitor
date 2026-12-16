@@ -95,7 +95,7 @@ final class CoffeeView: PopoverSection {
             addSubview(button)
         }
         hover.onRegionChange = { [weak self] index in
-            guard let self, self.active, self.showsCountdown else { return }
+            guard let self, self.active, self.canShowMoon else { return }
             self.updateCupFace(hovering: index == 0, animated: true)
         }
         hover.frame = bounds
@@ -196,6 +196,10 @@ final class CoffeeView: PopoverSection {
 
     private var showsCountdown: Bool { state.availability == .battery && state.manual == nil }
 
+    private var canShowMoon: Bool {
+        showsCountdown || (state.availability == .ready && !state.isActive && state.manual == nil && !state.failed)
+    }
+
     private func render() {
         let battery = state.availability == .battery
         let ready = state.availability == .ready || (battery && state.manual != nil)
@@ -249,7 +253,7 @@ final class CoffeeView: PopoverSection {
     }
 
     private func updateCupFace(hovering: Bool, animated: Bool) {
-        let showMoon = active && showsCountdown && !hovering
+        let showMoon = active && canShowMoon && !hovering
         let flip = animated && motion
         if animated && showMoon == moonFacing { return }
         moonFacing = showMoon
@@ -320,7 +324,12 @@ final class CoffeeView: PopoverSection {
     }
 
     private func refreshCountdown(animated: Bool) {
-        guard showsCountdown else { return }
+        guard showsCountdown else {
+            if active && canShowMoon {
+                refreshMoon(color: NSColor(cgColor: PopoverStyle.neutral.cgColor) ?? .secondaryLabelColor, compact: false)
+            }
+            return
+        }
         let style = Settings.countdownStyle
         let ring = Settings.countdownRing
         let visible = displayEstimate.fraction > 0

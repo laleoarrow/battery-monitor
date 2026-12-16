@@ -757,8 +757,7 @@ private final class SettingsAppearancePopupButton: NSPopUpButton {
     }
 }
 
-#if !WATTSON_APP_STORE
-private final class SettingsWhitelistButton: NSButton {
+class SettingsModuleButton: NSButton {
     weak var focusScrollView: NSView?
 
     override func becomeFirstResponder() -> Bool {
@@ -767,7 +766,87 @@ private final class SettingsWhitelistButton: NSButton {
         return accepted
     }
 }
-#endif
+
+final class CountdownSettingsButton: SettingsModuleButton {
+    private let countdownRingSwitch = NSSwitch()
+    private let countdownPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    lazy var panel: NSPopover = {
+        countdownPopup.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-style")
+        countdownPopup.setAccessibilityLabel("Display Sleep Countdown")
+        countdownPopup.setAccessibilityHelp(
+            "Choose Glass, Line, or Digits Only for the center of the Keep Awake row on battery."
+        )
+        countdownPopup.font = .systemFont(ofSize: 12)
+        countdownPopup.controlSize = .small
+        countdownPopup.target = self
+        countdownPopup.action = #selector(selectCountdownStyle(_:))
+        countdownPopup.translatesAutoresizingMaskIntoConstraints = false
+        for style in Settings.CountdownStyle.allCases {
+            countdownPopup.addItem(withTitle: style.title)
+            countdownPopup.lastItem?.representedObject = style.rawValue
+        }
+        countdownRingSwitch.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-ring")
+        countdownRingSwitch.setAccessibilityLabel("Show Ring Around Icon")
+        countdownRingSwitch.setAccessibilityHelp("Show remaining time around the moon and cup independently of the center style.")
+        countdownRingSwitch.target = self
+        countdownRingSwitch.action = #selector(toggleCountdownRing(_:))
+        countdownRingSwitch.translatesAutoresizingMaskIntoConstraints = false
+        let grid = NSGridView(views: [
+            [NSTextField(labelWithString: "Display Sleep Countdown"), countdownPopup],
+            [NSTextField(labelWithString: "Show Ring Around Icon"), countdownRingSwitch],
+        ])
+        grid.column(at: 0).xPlacement = .leading
+        grid.column(at: 1).xPlacement = .trailing
+        grid.yPlacement = .center
+        grid.rowSpacing = 12
+        grid.columnSpacing = 20
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        let controller = NSViewController()
+        let size = grid.fittingSize
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: size.width + 32, height: size.height + 32))
+        content.addSubview(grid)
+        NSLayoutConstraint.activate([
+            grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
+        ])
+        controller.view = content
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = controller
+        refreshCountdownControls()
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged(_:)),
+                                               name: Settings.didChange, object: nil)
+        return popover
+    }()
+
+    @objc func showCountdown(_ sender: NSButton) {
+        panel.show(relativeTo: bounds, of: self, preferredEdge: .maxY)
+    }
+
+    @objc private func settingsChanged(_ notification: Notification) {
+        let change = notification.userInfo?[Settings.changeUserInfoKey] as? Settings.Change
+        if change == nil || change == .countdownStyle { refreshCountdownControls() }
+    }
+
+    @objc private func selectCountdownStyle(_ sender: NSPopUpButton) {
+        guard let value = sender.selectedItem?.representedObject as? String,
+              let style = Settings.CountdownStyle(rawValue: value) else { return }
+        Settings.countdownStyle = style
+    }
+
+    @objc private func toggleCountdownRing(_ sender: NSSwitch) {
+        Settings.countdownRing = sender.state == .on
+    }
+
+    private func refreshCountdownControls() {
+        countdownRingSwitch.state = Settings.countdownRing ? .on : .off
+        if let item = countdownPopup.itemArray.first(where: {
+            $0.representedObject as? String == Settings.countdownStyle.rawValue
+        }) {
+            countdownPopup.select(item)
+        }
+    }
+}
 
 private final class SettingsFeedbackButton: NSButton {
     weak var supportGroup: NSView?
@@ -939,8 +1018,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
     private let colorSchemePopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let logoPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private let dockPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
-    private let countdownRingSwitch = SettingsScrollingSwitch()
-    private let countdownPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
+
     private let scrollbarPopup = SettingsAppearancePopupButton(frame: .zero, pullsDown: false)
     private var appearanceObserver: NSObjectProtocol?
 #if !WATTSON_APP_STORE
@@ -1608,44 +1686,6 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         scrollbarRow.addSubview(scrollbarPopup)
         scrollbarPopup.focusScrollView = scrollbarRow
 
-        countdownPopup.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-style")
-        countdownPopup.setAccessibilityLabel("Display Sleep Countdown")
-        countdownPopup.setAccessibilityHelp(
-            "Choose Glass, Line, or Digits Only for the center of the Keep Awake row on battery."
-        )
-        countdownPopup.font = .systemFont(ofSize: 12)
-        countdownPopup.controlSize = .small
-        countdownPopup.target = self
-        countdownPopup.action = #selector(selectCountdownStyle(_:))
-        countdownPopup.translatesAutoresizingMaskIntoConstraints = false
-        for style in Settings.CountdownStyle.allCases {
-            countdownPopup.addItem(withTitle: style.title)
-            countdownPopup.lastItem?.representedObject = style.rawValue
-        }
-        countdownRingSwitch.identifier = NSUserInterfaceItemIdentifier("settings.appearance.countdown-ring")
-        countdownRingSwitch.setAccessibilityLabel("Show Ring Around Icon")
-        countdownRingSwitch.setAccessibilityHelp("Show remaining time around the moon and cup independently of the center style.")
-        countdownRingSwitch.target = self
-        countdownRingSwitch.action = #selector(toggleCountdownRing(_:))
-        countdownRingSwitch.translatesAutoresizingMaskIntoConstraints = false
-        let ringLabel = NSTextField(labelWithString: "Show Ring Around Icon")
-        ringLabel.font = .systemFont(ofSize: 12)
-        ringLabel.textColor = SettingsStyle.secondaryText
-        ringLabel.translatesAutoresizingMaskIntoConstraints = false
-        let ringRow = NSView()
-        ringRow.translatesAutoresizingMaskIntoConstraints = false
-        ringRow.addSubview(ringLabel)
-        ringRow.addSubview(countdownRingSwitch)
-        refreshCountdownControls()
-        let countdownLabel = NSTextField(labelWithString: "Display Sleep Countdown")
-        countdownLabel.font = SettingsStyle.primaryFont
-        countdownLabel.textColor = SettingsStyle.primaryText
-        countdownLabel.translatesAutoresizingMaskIntoConstraints = false
-        let countdownRow = NSView()
-        countdownRow.translatesAutoresizingMaskIntoConstraints = false
-        countdownRow.addSubview(countdownLabel)
-        countdownRow.addSubview(countdownPopup)
-        countdownPopup.focusScrollView = countdownRow
         let box = SettingsAdaptiveBorderBox(increaseContrast: dependencies.increaseContrast)
         box.boxType = .custom
         box.titlePosition = .noTitle
@@ -1659,13 +1699,11 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         box.addSubview(logoRow)
         box.addSubview(dockRow)
         box.addSubview(scrollbarRow)
-        box.addSubview(countdownRow)
-        box.addSubview(ringRow)
         option.translatesAutoresizingMaskIntoConstraints = false
         let surface = SettingsGlassSurface(controls: box)
         let section = settingsGroup(title: "Appearance", identifier: "settings.general.appearance",
                                     content: surface)
-        for peerRow in [themeRow, logoRow, dockRow, scrollbarRow] {
+        for peerRow in [themeRow, logoRow, dockRow] {
             let separator = NSBox()
             separator.boxType = .separator
             separator.translatesAutoresizingMaskIntoConstraints = false
@@ -1685,7 +1723,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             switchSlot.heightAnchor.constraint(equalToConstant: SettingsStyle.toggleSize.height),
             liquidGlassSwitch.centerXAnchor.constraint(equalTo: switchSlot.centerXAnchor),
             liquidGlassSwitch.centerYAnchor.constraint(equalTo: switchSlot.centerYAnchor),
-            surface.heightAnchor.constraint(equalToConstant: 44 + SettingsStyle.generalRowHeight + 32 + 32 + 36 + 44 + 60 + 44 + 44 + 36),
+            surface.heightAnchor.constraint(equalToConstant: 44 + SettingsStyle.generalRowHeight + 32 + 32 + 36 + 44 + 60 + 44),
             themeRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             themeRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             themeRow.topAnchor.constraint(equalTo: box.topAnchor),
@@ -1764,6 +1802,7 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             scrollbarRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
             scrollbarRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
             scrollbarRow.topAnchor.constraint(equalTo: dockRow.bottomAnchor),
+            scrollbarRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
             scrollbarRow.heightAnchor.constraint(equalToConstant: 44),
             scrollbarLabel.leadingAnchor.constraint(equalTo: themeLabel.leadingAnchor),
             scrollbarLabel.centerYAnchor.constraint(equalTo: scrollbarRow.centerYAnchor),
@@ -1771,25 +1810,6 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             scrollbarPopup.trailingAnchor.constraint(equalTo: liquidGlassStylePopup.trailingAnchor),
             scrollbarPopup.centerYAnchor.constraint(equalTo: scrollbarLabel.centerYAnchor),
             scrollbarPopup.widthAnchor.constraint(equalTo: liquidGlassStylePopup.widthAnchor),
-            countdownRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            countdownRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
-            countdownRow.topAnchor.constraint(equalTo: scrollbarRow.bottomAnchor),
-            countdownRow.heightAnchor.constraint(equalToConstant: 44),
-            ringRow.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            ringRow.trailingAnchor.constraint(equalTo: box.trailingAnchor),
-            ringRow.topAnchor.constraint(equalTo: countdownRow.bottomAnchor),
-            ringRow.bottomAnchor.constraint(equalTo: box.bottomAnchor),
-            ringLabel.leadingAnchor.constraint(equalTo: styleLabel.leadingAnchor),
-            ringLabel.centerYAnchor.constraint(equalTo: ringRow.centerYAnchor, constant: -4),
-            ringLabel.trailingAnchor.constraint(lessThanOrEqualTo: countdownRingSwitch.leadingAnchor, constant: -12),
-            countdownRingSwitch.trailingAnchor.constraint(equalTo: liquidGlassSwitch.trailingAnchor),
-            countdownRingSwitch.centerYAnchor.constraint(equalTo: ringLabel.centerYAnchor),
-            countdownLabel.leadingAnchor.constraint(equalTo: themeLabel.leadingAnchor),
-            countdownLabel.centerYAnchor.constraint(equalTo: countdownRow.centerYAnchor),
-            countdownLabel.trailingAnchor.constraint(lessThanOrEqualTo: countdownPopup.leadingAnchor, constant: -12),
-            countdownPopup.trailingAnchor.constraint(equalTo: liquidGlassStylePopup.trailingAnchor),
-            countdownPopup.centerYAnchor.constraint(equalTo: countdownLabel.centerYAnchor),
-            countdownPopup.widthAnchor.constraint(equalTo: liquidGlassStylePopup.widthAnchor),
         ])
         return section
     }
@@ -1832,25 +1852,6 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
         guard let value = sender.selectedItem?.representedObject as? String,
               let style = Settings.DockIconStyle(rawValue: value) else { return }
         Settings.dockIconStyle = style
-    }
-
-    @objc private func selectCountdownStyle(_ sender: NSPopUpButton) {
-        guard let value = sender.selectedItem?.representedObject as? String,
-              let style = Settings.CountdownStyle(rawValue: value) else { return }
-        Settings.countdownStyle = style
-    }
-
-    @objc private func toggleCountdownRing(_ sender: NSSwitch) {
-        Settings.countdownRing = sender.state == .on
-    }
-
-    private func refreshCountdownControls() {
-        countdownRingSwitch.state = Settings.countdownRing ? .on : .off
-        if let item = countdownPopup.itemArray.first(where: {
-            $0.representedObject as? String == Settings.countdownStyle.rawValue
-        }) {
-            countdownPopup.select(item)
-        }
     }
 
     @objc private func selectScrollbarStyle(_ sender: NSPopUpButton) {
@@ -1998,7 +1999,6 @@ private final class GeneralSettingsSectionController: NSObject, SettingsSectionC
             if change == .liquidGlassAppearance || change == .liquidGlassTransparency || change == .popoverArrow || change == .colorScheme { self?.refreshAppearanceControls() }
             if change == .inAppLogoStyle { self?.refreshLogoControls() }
             if change == nil || change == .dockIconStyle { self?.refreshDockControls() }
-            if change == nil || change == .countdownStyle { self?.refreshCountdownControls() }
             if change == nil || change == .scrollbarStyle { self?.refreshScrollbarControls() }
         }
         displayOptionsObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -3472,7 +3472,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
 #if !WATTSON_APP_STORE
     private let topProcessCount = SettingsAppearancePopupButton()
     private let topProcessesCompact = SettingsAppearancePopupButton()
-    private let processWhitelist = SettingsWhitelistButton(title: "Whitelist…", target: nil, action: nil)
+    private let processWhitelist = SettingsModuleButton(title: "Whitelist…", target: nil, action: nil)
     private var whitelistWindowController: ProcessWhitelistWindowController?
 #endif
     var orderDidChange: (() -> Void)?
@@ -3697,29 +3697,37 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
         } else {
             secondary = detail
         }
-#if WATTSON_APP_STORE
-        let titleView = primary
-#else
-        let titleView: NSView
+        var titleView: NSView = primary
+        var options: SettingsModuleButton?
+        if module == .coffee {
+            let countdown = CountdownSettingsButton(title: "Countdown…", target: nil, action: nil)
+            countdown.identifier = NSUserInterfaceItemIdentifier("settings.modules.countdown")
+            countdown.setAccessibilityLabel("Display Sleep Countdown settings")
+            countdown.target = countdown
+            countdown.action = #selector(CountdownSettingsButton.showCountdown(_:))
+            options = countdown
+        }
+#if !WATTSON_APP_STORE
         if module == .topProcesses {
             processWhitelist.identifier = NSUserInterfaceItemIdentifier("settings.modules.process-whitelist")
             processWhitelist.setAccessibilityIdentifier("settings.modules.process-whitelist")
             processWhitelist.setAccessibilityLabel("Process whitelist")
-            processWhitelist.bezelStyle = .rounded
-            processWhitelist.controlSize = .small
-            processWhitelist.font = SettingsStyle.detailFont
             processWhitelist.target = self
             processWhitelist.action = #selector(openProcessWhitelist(_:))
-            processWhitelist.focusScrollView = row
-            let titleRow = NSStackView(views: [primary, processWhitelist])
+            options = processWhitelist
+        }
+#endif
+        if let options {
+            options.bezelStyle = .rounded
+            options.controlSize = .small
+            options.font = SettingsStyle.detailFont
+            options.focusScrollView = row
+            let titleRow = NSStackView(views: [primary, options])
             titleRow.orientation = .horizontal
             titleRow.alignment = .centerY
             titleRow.spacing = 10
             titleView = titleRow
-        } else {
-            titleView = primary
         }
-#endif
         let text = NSStackView(views: [titleView, secondary])
         text.orientation = .vertical
         text.alignment = .leading
@@ -3783,7 +3791,7 @@ private final class ModuleSettingsSectionController: NSObject, SettingsSectionCo
         case .history: return "See recent power use over time."
         case .runtime: return "See time to full charge or remaining battery time."
         case .topProcesses: return "See processes with the highest recent activity."
-        case .coffee: return "Use a timer or selected apps while your Mac is plugged in."
+        case .coffee: return "See when the display will sleep or keep your Mac awake."
         }
     }
 

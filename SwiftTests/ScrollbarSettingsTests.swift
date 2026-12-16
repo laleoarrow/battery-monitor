@@ -90,7 +90,8 @@ final class ScrollbarSettingsTests: XCTestCase {
             increaseContrast: { false },
             announceAccessibility: { _ in }
         )
-        let section = try XCTUnwrap(SettingsWindowController.defaultSections(dependencies: dependencies)
+        let sections = SettingsWindowController.defaultSections(dependencies: dependencies)
+        let section = try XCTUnwrap(sections
             .first { $0.identifier == "general" })
         func descendants(_ view: NSView) -> [NSView] {
             [view] + view.subviews.flatMap(descendants)
@@ -101,12 +102,24 @@ final class ScrollbarSettingsTests: XCTestCase {
         let popup = try XCTUnwrap(descendants(appearance).first {
             $0.identifier?.rawValue == "settings.appearance.scrollbar-style"
         } as? NSPopUpButton)
-        let countdown = try XCTUnwrap(descendants(appearance).first {
+        XCTAssertFalse(descendants(section.view).contains { $0.identifier?.rawValue.contains("countdown") == true })
+        let modules = try XCTUnwrap(sections.first { $0.identifier == "modules" })
+        let button = try XCTUnwrap(descendants(modules.view).first {
+            $0.identifier?.rawValue == "settings.modules.countdown"
+        } as? CountdownSettingsButton)
+        let panel = try XCTUnwrap(button.panel.contentViewController?.view)
+        let countdown = try XCTUnwrap(descendants(panel).first {
             $0.identifier?.rawValue == "settings.appearance.countdown-style"
         } as? NSPopUpButton)
-        let ring = try XCTUnwrap(descendants(appearance).first {
+        let ring = try XCTUnwrap(descendants(panel).first {
             $0.identifier?.rawValue == "settings.appearance.countdown-ring"
         } as? NSSwitch)
+        panel.layoutSubtreeIfNeeded()
+        for control in [countdown as NSView, ring] {
+            let frame = control.convert(control.bounds, to: panel)
+            XCTAssertTrue(panel.bounds.contains(frame))
+            XCTAssertGreaterThan(frame.width, 20)
+        }
         XCTAssertEqual(ring.state, .off)
         ring.state = .on
         XCTAssertTrue(ring.sendAction(ring.action, to: ring.target))

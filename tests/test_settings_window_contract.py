@@ -525,8 +525,6 @@ class SettingsWindowContractTests(unittest.TestCase):
             let transparency = view("settings.appearance.glass-transparency", in: first) as! NSSlider
             let logoPopup = view("settings.appearance.in-app-logo", in: first) as! NSPopUpButton
             let dockPopup = view("settings.appearance.dock-icon", in: first) as! NSPopUpButton
-            let countdownRing = view("settings.appearance.countdown-ring", in: first) as! NSSwitch
-            let countdownPopup = view("settings.appearance.countdown-style", in: first) as! NSPopUpButton
             let scrollbarPopup = view("settings.appearance.scrollbar-style", in: first) as! NSPopUpButton
             let colorScheme = view("settings.appearance.color-scheme", in: first) as! NSPopUpButton
             let feedbackButton = button("Send Feedback", in: first)
@@ -571,7 +569,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             require(glassSwitch.nextKeyView === logoPopup
                 && logoPopup.nextKeyView === dockPopup
                 && dockPopup.nextKeyView === scrollbarPopup
-                && scrollbarPopup.nextKeyView === countdownPopup && countdownPopup.nextKeyView === countdownRing && countdownRing.nextKeyView === feedbackButton
+                && scrollbarPopup.nextKeyView === feedbackButton
                 && feedbackButton.nextKeyView === button("Tip with WeChat", in: first)
                 && button("Tip with WeChat", in: first).nextKeyView === controller.sidebarForTest,
                 "appearance keyboard loop reaches feedback and returns to navigation")
@@ -826,7 +824,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             let appearanceSection = view("settings.general.appearance", in: first)
             for (title, inset) in [
                 ("Theme", CGFloat(16)), ("Liquid Glass", 16),
-                ("In-App Logo", 16), ("Dock Icon", 16), ("Scrollbar", 16), ("Display Sleep Countdown", 16),
+                ("In-App Logo", 16), ("Dock Icon", 16), ("Scrollbar", 16),
                 ("Popup background", 32), ("Show Popover Arrow", 32), ("Transparency", 32),
             ] {
                 let appearanceLabel = descendants(ofType: NSTextField.self, in: appearanceSection)
@@ -905,7 +903,7 @@ class SettingsWindowContractTests(unittest.TestCase):
             require(controller.lastVisibleSwitchNextKeyViewForTest === controller.sidebarForTest,
                     "General feedback action returns to navigation")
             require(dockPopup.nextKeyView === scrollbarPopup
-                    && scrollbarPopup.nextKeyView === countdownPopup && countdownPopup.nextKeyView === countdownRing && countdownRing.nextKeyView === feedbackButton,
+                    && scrollbarPopup.nextKeyView === feedbackButton,
                     "appearance controls reach the feedback action")
             require(feedbackButton.isEnabled && feedbackButton.title == "Report…"
                     && feedbackButton.accessibilityLabel() == "Send Feedback",
@@ -1834,6 +1832,9 @@ class SettingsWindowContractTests(unittest.TestCase):
             }
             let flow = button(Settings.Module.flow.title, in: first)
             require(controller.sidebarNextKeyViewForTest === flow, "Tab enters first Modules switch")
+            let countdownButton = view("settings.modules.countdown", in: first) as! NSButton
+            require(countdownButton.nextKeyView === button(Settings.Module.coffee.title, in: first),
+                "countdown settings precede the Keep Awake switch")
             let lastModuleHandle = view("settings.modules.reorder.coffee", in: first)
             require(lastModuleHandle.nextKeyView === restoreModuleOrder
                 && restoreModuleOrder.nextKeyView === controller.sidebarForTest,
@@ -2394,7 +2395,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                     && (!transparencyIsAdjustable || transparency.nextKeyView === logoPopup)
                     && logoPopup.nextKeyView === dockPopup
                     && dockPopup.nextKeyView === scrollbarPopup
-                    && scrollbarPopup.nextKeyView === countdownPopup && countdownPopup.nextKeyView === countdownRing && countdownRing.nextKeyView === feedbackButton,
+                    && scrollbarPopup.nextKeyView === feedbackButton,
                     "glass-on includes the background popup in the General keyboard loop")
                 require(dockPopup.isEnabled && Settings.dockIconStyle == .clear,
                     "glass-on retains the independent next-launch Dock preference")
@@ -2460,7 +2461,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                     "custom glass never lifts the system sidebar into the detail layer")
                 require(divider.isHidden, "glass navigation has no extra painted divider")
                 let switches = descendants(ofType: NSSwitch.self, in: content).filter { !$0.isHidden }
-                require(switches.count == 6, "General exposes three native switches and three appearance switches")
+                require(switches.count == 5, "General exposes three native switches and two appearance switches")
                 require(feedbackButton.bezelStyle == .glass,
                     "feedback uses the same native glass style as other actions")
                 let nativeLogin = switches.first { $0.accessibilityLabel() == "Launch at Login" }!
@@ -2663,7 +2664,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                 require(glassSwitch.nextKeyView === logoPopup
                     && logoPopup.nextKeyView === dockPopup
                     && dockPopup.nextKeyView === scrollbarPopup
-                    && scrollbarPopup.nextKeyView === countdownPopup && countdownPopup.nextKeyView === countdownRing && countdownRing.nextKeyView === feedbackButton,
+                    && scrollbarPopup.nextKeyView === feedbackButton,
                     "glass-off removes the disabled style popup from the keyboard loop")
                 require(dockPopup.isEnabled && Settings.dockIconStyle == .clear,
                     "Dock picker stays available in Classic with its saved next-launch choice")
@@ -2740,8 +2741,6 @@ class SettingsWindowContractTests(unittest.TestCase):
                 let restoredLogo = view("settings.appearance.in-app-logo", in: glassWindow) as! NSPopUpButton
                 let restoredDock = view("settings.appearance.dock-icon", in: glassWindow) as! NSPopUpButton
                 let restoredScrollbar = view("settings.appearance.scrollbar-style", in: glassWindow) as! NSPopUpButton
-                let restoredRing = view("settings.appearance.countdown-ring", in: glassWindow) as! NSSwitch
-                let restoredCountdown = view("settings.appearance.countdown-style", in: glassWindow) as! NSPopUpButton
                 let restoredFeedback = button("Send Feedback", in: glassWindow)
                 let restoredTransparency = view("settings.appearance.glass-transparency", in: glassWindow) as! NSSlider
                 require(glassBackground.isEnabled
@@ -2752,8 +2751,7 @@ class SettingsWindowContractTests(unittest.TestCase):
                     && (!transparencyIsAdjustable || restoredTransparency.nextKeyView === restoredLogo)
                     && restoredLogo.nextKeyView === restoredDock
                     && restoredDock.nextKeyView === restoredScrollbar
-                    && restoredScrollbar.nextKeyView === restoredCountdown
-                    && restoredCountdown.nextKeyView === restoredRing && restoredRing.nextKeyView === restoredFeedback
+                    && restoredScrollbar.nextKeyView === restoredFeedback
                     && restoredFeedback.nextKeyView === button("Tip with WeChat", in: glassWindow)
                     && button("Tip with WeChat", in: glassWindow).nextKeyView === glassController.sidebarForTest,
                     "new Settings windows restore the background and complete the native key loop")
